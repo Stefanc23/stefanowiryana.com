@@ -1,61 +1,33 @@
+import ContentPlaceholder from '@/components/ContentPlaceholder';
 import Section from '@/components/Section';
 import type { Skill } from '@/types/content';
 
-const skillGroups = [
-  {
-    label: 'Security',
-    skills: [
-      'Security architecture',
-      'Threat modeling',
-      'Application security',
-      'Cloud security',
-      'IAM concepts',
-      'Secure SDLC',
-    ],
-  },
-  {
-    label: 'Solution Engineering',
-    skills: [
-      'Technical discovery',
-      'Demo storytelling',
-      'Customer workshops',
-      'Requirements mapping',
-      'Executive communication',
-      'Value translation',
-    ],
-  },
-  {
-    label: 'Web Development',
-    skills: [
-      'Next.js',
-      'React',
-      'TypeScript',
-      'Tailwind CSS',
-      'Sanity CMS',
-      'Vercel',
-    ],
-  },
-];
-
 interface SkillGroupsProps {
-  skills?: Skill[];
+  skills: Skill[];
 }
 
-export const SkillGroups = ({ skills }: SkillGroupsProps = {}) => {
-  const groups = skills?.length
-    ? Array.from(
-        skills.reduce((groupedSkills, skill) => {
-          const group = groupedSkills.get(skill.category) ?? [];
-          group.push(skill.name);
-          groupedSkills.set(skill.category, group);
-          return groupedSkills;
-        }, new Map<string, string[]>()),
-        ([label, groupedSkillNames]) => ({
-          label,
-          skills: groupedSkillNames,
-        }),
-      )
-    : skillGroups;
+export const SkillGroups = ({ skills }: SkillGroupsProps) => {
+  const groups = Array.from(
+    skills.reduce((groupedSkills, skill) => {
+      const group = groupedSkills.get(skill.category) ?? [];
+      group.push(skill.name);
+      groupedSkills.set(skill.category, group);
+      return groupedSkills;
+    }, new Map<string, string[]>()),
+    ([label, groupedSkillNames]) => ({
+      label,
+      skills: groupedSkillNames,
+    }),
+  );
+
+  if (groups.length === 0) {
+    return (
+      <ContentPlaceholder
+        title="Skills are being updated."
+        description="There are no published skills in the CMS yet. Check back soon for the latest capabilities and tools."
+      />
+    );
+  }
 
   return (
     <div className="grid grid-flow-dense gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -87,9 +59,13 @@ export const SkillGroups = ({ skills }: SkillGroupsProps = {}) => {
   );
 };
 
-const Skills = () => (
+interface SkillsProps {
+  skills?: Skill[];
+}
+
+const Skills = ({ skills = [] }: SkillsProps) => (
   <Section id="skills" eyebrow="Skills" title="Tools of the trade.">
-    <SkillGroups />
+    <SkillGroups skills={skills} />
   </Section>
 );
 

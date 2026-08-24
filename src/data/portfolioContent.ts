@@ -13,7 +13,6 @@ import type {
   HeroNode,
   HeroNodeSlot,
   PortfolioImage,
-  Skill,
 } from '@/types/content';
 
 interface SanityImageAsset {
@@ -33,7 +32,10 @@ interface SanityAbout {
   hero?: SanityHero;
   profileImage?: SanityImageAsset;
   resumeUrl?: string;
-  skills?: Skill[];
+  skills?: Array<{
+    category?: string;
+    name?: string;
+  }>;
   tagline?: string;
 }
 
@@ -65,6 +67,7 @@ interface SanityHero {
 }
 
 interface SanityExperience {
+  _id?: string;
   company?: string;
   description?: string;
   employmentType?: string;
@@ -118,6 +121,7 @@ const portfolioQuery = `{
     "resumeUrl": resumeFile.asset->url
   },
   "experiences": (*[_type == "experience"] | order(startDate desc)){
+    _id,
     role,
     company,
     startDate,
@@ -224,10 +228,16 @@ const toImage = (
 };
 
 const toAbout = (entry?: SanityAbout): AboutContent => {
-  if (!entry) return mockAbout;
+  if (!entry) return { ...mockAbout, skills: [] };
 
   const displayName = entry.displayName?.trim() || mockAbout.displayName;
-  const skills = entry.skills?.filter((skill) => skill.name && skill.category);
+  // A configured CMS is authoritative: an empty skills array is intentional.
+  const skills = (entry.skills ?? [])
+    .filter((skill) => skill.name?.trim() && skill.category?.trim())
+    .map((skill) => ({
+      category: skill.category!.trim(),
+      name: skill.name!.trim(),
+    }));
 
   return {
     bio: entry.bio?.trim() || mockAbout.bio,
@@ -235,26 +245,35 @@ const toAbout = (entry?: SanityAbout): AboutContent => {
     profileImage:
       toImage(entry.profileImage, displayName) ?? mockAbout.profileImage,
     resumeUrl: entry.resumeUrl,
-    skills: skills?.length ? skills : mockAbout.skills,
+    skills,
     tagline: entry.tagline?.trim() || mockAbout.tagline,
   };
 };
 
 const toExperience = (entry: SanityExperience): Experience | null => {
-  if (!entry.company || !entry.role || !entry.startDate) return null;
+  const company = entry.company?.trim();
+  const role = entry.role?.trim();
+  const startDate = entry.startDate?.trim();
 
-  const summary = entry.summary ?? entry.description;
+  if (!company || !role || !startDate) return null;
+
+  const summary = entry.summary?.trim() || entry.description?.trim();
   if (!summary) return null;
 
   return {
-    company: entry.company,
-    employmentType: entry.employmentType ?? 'Professional experience',
+    company,
+    id: entry._id,
+    employmentType: entry.employmentType?.trim() || 'Professional experience',
     endDate: entry.endDate,
-    focusAreas: entry.focusAreas ?? [],
-    highlights: entry.highlights ?? [],
-    location: entry.location ?? 'Remote',
-    role: entry.role,
-    startDate: entry.startDate,
+    focusAreas: (entry.focusAreas ?? [])
+      .map((item) => item.trim())
+      .filter(Boolean),
+    highlights: (entry.highlights ?? [])
+      .map((item) => item.trim())
+      .filter(Boolean),
+    location: entry.location?.trim() || 'Remote',
+    role,
+    startDate,
     summary,
   };
 };
@@ -275,6 +294,8 @@ export const getPortfolioContent = async (): Promise<{
   try {
     const sanityContent =
       await clientFetch<SanityPortfolioResponse>(portfolioQuery);
+    // Keep CMS records authoritative when present, but avoid a misleading
+    // empty state when a configured response is temporarily empty/partial.
     const experiences = (sanityContent.experiences ?? [])
       .map(toExperience)
       .filter((entry): entry is Experience => entry !== null);
@@ -284,7 +305,10 @@ export const getPortfolioContent = async (): Promise<{
       hero: toHero(sanityContent.about?.hero),
     };
   } catch (error) {
-    console.error('Sanity content fetch failed; using local fallback.', error);
+    console.error(
+      'Sanity content fetch failed; using the reviewed local fallback.',
+      error,
+    );
     return {
       about: mockAbout,
       experiences: mockExperiences,

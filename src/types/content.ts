@@ -59,6 +59,7 @@ export interface AboutContent {
 
 export interface Experience {
   company: string;
+  id?: string;
   role: string;
   location: string;
   employmentType: string;

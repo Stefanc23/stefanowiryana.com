@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useState } from 'react';
 import { HiChevronDown } from 'react-icons/hi';
 
+import ContentPlaceholder from '@/components/ContentPlaceholder';
 import Section from '@/components/Section';
 import type { Experience as ExperienceType } from '@/types/content';
 
@@ -33,30 +34,42 @@ const Experience = ({ data }: ExperienceProps) => {
       className="!max-w-none !px-0 sm:!px-0 lg:!px-0"
       headingClassName="mx-auto w-full max-w-7xl px-5 sm:px-8 lg:px-10"
     >
-      <div className="mx-auto w-full max-w-5xl px-5 sm:px-8 md:hidden">
-        <ol className="relative grid gap-4 border-l border-light/15 pl-6 sm:pl-8">
-          {sortedData.map((item) => (
-            <ExperienceCard key={`${item.company}-${item.role}`} item={item} />
-          ))}
-        </ol>
-      </div>
+      {sortedData.length === 0 ? (
+        <ContentPlaceholder
+          title="Experience is being updated."
+          description="There are no published experience entries in the CMS yet. Check back soon for the latest roles and delivery work."
+        />
+      ) : (
+        <>
+          <div className="mx-auto w-full max-w-5xl px-5 sm:px-8 md:hidden">
+            <ol className="relative grid gap-4 border-l border-light/15 pl-6 sm:pl-8">
+              {sortedData.map((item) => (
+                <ExperienceCard
+                  key={item.id ?? `${item.company}-${item.role}`}
+                  item={item}
+                />
+              ))}
+            </ol>
+          </div>
 
-      <div className="hidden md:block">
-        <ol className="relative grid h-[42rem] w-full grid-cols-3 gap-6 px-5 py-5 sm:px-8 lg:px-10">
-          <div
-            className="absolute inset-x-0 top-[22rem] h-px bg-gradient-to-r from-primary/25 via-primary/80 to-primary/25"
-            aria-hidden
-          />
-          {sortedData.map((item, index) => (
-            <ExperienceCard
-              key={`${item.company}-${item.role}`}
-              item={item}
-              index={index}
-              horizontal
-            />
-          ))}
-        </ol>
-      </div>
+          <div className="hidden md:block">
+            <ol className="relative grid h-[42rem] w-full grid-cols-3 gap-6 px-5 py-5 sm:px-8 lg:px-10">
+              <div
+                className="absolute inset-x-0 top-[22rem] h-px bg-gradient-to-r from-primary/25 via-primary/80 to-primary/25"
+                aria-hidden
+              />
+              {sortedData.map((item, index) => (
+                <ExperienceCard
+                  key={item.id ?? `${item.company}-${item.role}`}
+                  item={item}
+                  index={index}
+                  horizontal
+                />
+              ))}
+            </ol>
+          </div>
+        </>
+      )}
     </Section>
   );
 };
