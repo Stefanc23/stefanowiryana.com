@@ -1,0 +1,12 @@
+import type { Metadata } from 'next';
+import type { ReactNode } from 'react';
+import './studio.css';
+
+export const metadata: Metadata = {
+  title: 'Portfolio Studio',
+  robots: { index: false, follow: false },
+};
+
+export default function StudioLayout({ children }: { children: ReactNode }) {
+  return children;
+}

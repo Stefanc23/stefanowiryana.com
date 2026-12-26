@@ -1,24 +1,69 @@
 import type { NextConfig } from 'next';
 
+const pdfFonts = [
+  './node_modules/@ibm/plex-sans/fonts/complete/woff/IBMPlexSans-{Regular,Bold}.woff',
+  './node_modules/@ibm/plex-serif/fonts/complete/woff/IBMPlexSerif-Bold.woff',
+];
+const socialArtwork = [
+  pdfFonts[0],
+  './public/logo.png',
+  './public/art/readingNook.webp',
+  './public/art/stefano.webp',
+  './public/art/models/*.webp',
+];
+
 const nextConfig: NextConfig = {
-  experimental: {
-    // TypeScript 5.9 supports Next's compiler API. Avoid the CLI output race in
-    // Next 16.3's default checker until the upstream CLI path is fixed.
-    useTypeScriptCli: false,
-  },
-  reactStrictMode: true,
-  images: {
-    qualities: [100, 75],
-    remotePatterns: [
-      {
-        protocol: 'https',
-        hostname: 'cdn.sanity.io',
-        port: '',
-        pathname: '/images/**',
-      },
+  // The 16.5 CLI checker intermittently fails to parse --showConfig here.
+  // Keep full type checking through the TypeScript 5 compiler API.
+  experimental: { useTypeScriptCli: false },
+  devIndicators: false,
+  allowedDevOrigins: ['127.0.0.1'],
+  poweredByHeader: false,
+  serverExternalPackages: ['pdfkit', '@libsql/client'],
+  outputFileTracingIncludes: {
+    '/resume': pdfFonts,
+    '/api/studio/pdf': pdfFonts,
+    '/api/studio/pdf/worker': [
+      './node_modules/pdfjs-dist/build/pdf.worker.min.mjs',
     ],
+    '/opengraph-image': socialArtwork,
+    '/social/*': socialArtwork,
   },
-  allowedDevOrigins: ['192.168.100.7', '127.0.0.1'],
+  async headers() {
+    return [
+      {
+        source: '/:path*',
+        headers: [
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
+          { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+          { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+          {
+            key: 'Permissions-Policy',
+            value: 'camera=(), microphone=(), geolocation=()',
+          },
+        ],
+      },
+      ...['/studio/:path*', '/api/studio/:path*'].map((source) => ({
+        source,
+        headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }],
+      })),
+    ];
+  },
+  async redirects() {
+    return [
+      { source: '/dev', destination: '/projects', permanent: true },
+      {
+        source: '/site.webmanifest',
+        destination: '/manifest.webmanifest',
+        permanent: true,
+      },
+      {
+        source: '/twitter-image',
+        destination: '/opengraph-image',
+        permanent: true,
+      },
+    ];
+  },
 };
 
 export default nextConfig;

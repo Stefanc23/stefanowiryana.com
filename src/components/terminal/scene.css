@@ -1,0 +1,522 @@
+/* Coordinates are fractions of the original art, independent of CSS pixels. */
+.terminal {
+  --ease: cubic-bezier(0.24, 0.76, 0.22, 1);
+  --device: desktop;
+  --plate: url('/art/study.webp');
+  --plate-width: clamp(159.88dvh, 103vw, 196dvh);
+  --aspect: 0.6258675;
+  --x: 0.2616;
+  --y: 0.19355;
+  --w: 0.4776;
+  --h: 0.4156;
+  --radius: 1.15% / 2.15%;
+  position: relative;
+  width: 100%;
+  height: 100dvh;
+  overflow: hidden;
+  background: #151618;
+  isolation: isolate;
+  font-family: var(--display);
+}
+.machine {
+  --frame-w: var(--plate-width);
+  --frame-h: calc(var(--plate-width) * var(--aspect));
+  width: var(--frame-w);
+  height: var(--frame-h);
+  position: absolute;
+  left: max(50%, calc(var(--frame-w) * 0.473));
+  top: 50%;
+  transform: translate(-50%, -50%);
+  transition:
+    width 0.64s var(--ease),
+    height 0.64s var(--ease),
+    top 0.64s var(--ease),
+    left 0.64s var(--ease);
+}
+.environment {
+  position: absolute;
+  inset: 0;
+  background: var(--plate) center/cover no-repeat;
+  user-select: none;
+  pointer-events: none;
+}
+.environment canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.screen {
+  container-type: size;
+  width: calc(100% * var(--w));
+  height: calc(100% * var(--h));
+  position: absolute;
+  left: calc(100% * var(--x));
+  top: calc(100% * var(--y));
+  color: var(--ink);
+  border-radius: var(--radius);
+  background:
+    radial-gradient(ellipse at 18% 8%, #22282e99, transparent 70%),
+    linear-gradient(140deg, #12161b, #0d1015);
+  box-shadow: inset 0 0 14px #0005;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  isolation: isolate;
+  transition: border-radius 0.58s var(--ease);
+}
+.silk {
+  pointer-events: none;
+  mix-blend-mode: screen;
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+}
+.silk:not([data-ready]) {
+  background: #000 url('/art/silk.webp') center / 100% 100% no-repeat;
+}
+.welcome,
+.scene-motion {
+  display: none;
+}
+.terminal:is([data-reading-mode='true'], [data-expanded='true']) .machine {
+  --frame-w: min(184vw, 325dvh);
+  --frame-h: calc(var(--frame-w) * var(--aspect));
+  top: calc(50% + var(--frame-h) * (0.5 - var(--y) - var(--h) * 0.5));
+  left: calc(50% + var(--frame-w) * (0.5 - var(--x) - var(--w) * 0.5));
+}
+.terminal[data-expanded='true'] .machine {
+  --frame-w: calc((100vw + 1px) / var(--w));
+  --frame-h: calc((100dvh + 1px) / var(--h));
+}
+.terminal[data-expanded='true'] .screen {
+  border-radius: 0;
+  box-shadow: none;
+}
+@media (min-aspect-ratio: 49/25) {
+  .terminal::before {
+    content: '';
+    position: absolute;
+    inset: -5%;
+    background: #131417 var(--plate) center/cover;
+    filter: blur(25px) brightness(0.45);
+  }
+  .environment {
+    mask-image: linear-gradient(
+      90deg,
+      transparent,
+      black 6%,
+      black 94%,
+      transparent
+    );
+  }
+}
+
+/* The handheld view is a real, tappable entry. The menu opens at reading size. */
+@media (max-width: 1024px),
+  (max-height: 569px),
+  (aspect-ratio < 6/5),
+  (any-pointer: coarse),
+  (hover: none) {
+  .machine {
+    left: 50%;
+    top: max(50%, calc(14.6dvh + var(--frame-h) * (0.5 - var(--y))));
+  }
+  .terminal {
+    --plate: url('/art/horizontal.webp');
+    --plate-width: max(100vw, 133.34dvh);
+    --aspect: 0.75;
+    --x: 0.1923;
+    --y: 0.201;
+    --w: 0.608;
+    --h: 0.562;
+    --radius: 3.6% / 5.15%;
+    --device: horizontal;
+  }
+  .terminal:is([data-reading-mode='true'], [data-expanded='true']) .machine {
+    --frame-w: calc((100vw + 1px) / var(--w));
+    --frame-h: calc((100dvh + 1px) / var(--h));
+  }
+  .terminal:is([data-reading-mode='true'], [data-expanded='true']) .screen {
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .terminal[data-reading-mode='false'][data-expanded='false']
+    .screen
+    > :not(.welcome, .silk, .scene-motion) {
+    display: none;
+  }
+  .terminal .key-hints,
+  .terminal .back kbd {
+    display: none;
+  }
+  .terminal .mobile-hint {
+    display: flex;
+  }
+  .welcome {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: flex-start;
+    flex-direction: column;
+    padding: 5cqh 7cqw 8cqh;
+    text-align: left;
+    border-radius: inherit;
+    position: relative;
+  }
+  .welcome:focus-visible {
+    outline-offset: -3px;
+  }
+  .welcome-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    width: 100%;
+    min-height: 34px;
+  }
+  .welcome-bar .local-time {
+    margin-right: clamp(34px, 6.6cqw, 54px);
+  }
+  .scene-motion {
+    position: absolute;
+    top: calc(5cqh + max(17px, min(6cqw, 8.5cqh)));
+    right: 5cqw;
+    display: grid;
+    place-content: center;
+    transform: translateY(-50%);
+    border-radius: 50%;
+    width: clamp(38px, 7cqw, 54px);
+    height: clamp(38px, 7cqw, 54px);
+    color: #c8cdd0;
+    font-size: clamp(12px, 2.5cqw, 18px);
+  }
+  .scene-motion:hover {
+    background: #fff1d80d;
+    color: var(--orange);
+  }
+  .welcome-bar img {
+    width: min(12cqw, 17cqh);
+    height: min(12cqw, 17cqh);
+  }
+  .welcome .local-time {
+    font-size: clamp(11px, 2.3cqw, 18px);
+  }
+  .welcome-text {
+    display: grid;
+    gap: 1.4cqh;
+    margin-block: auto;
+    max-width: 60%;
+  }
+  .welcome-text strong {
+    font: 570 6.5cqw/1.13 var(--display);
+    letter-spacing: -0.048em;
+    overflow-wrap: anywhere;
+  }
+  .welcome-text > span {
+    font: 450 2.9cqw/1.35 var(--display);
+    color: #cbd1d7;
+  }
+  .enter-label {
+    min-height: 42px;
+    padding: 0 1.35em;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.85em;
+    color: #21140b;
+    font: 670 clamp(13px, 2.75cqw, 20px)/1 var(--display);
+    height: min(12cqh, 66px);
+    border-radius: 100px;
+    background: linear-gradient(109deg, #ffab77, #ff864c);
+    transition: filter 0.2s;
+  }
+  .enter-label svg {
+    transition: transform 0.28s var(--ease);
+  }
+  .welcome:hover .enter-label {
+    filter: brightness(1.12);
+  }
+  .welcome:hover svg {
+    transform: translateX(3px);
+  }
+  .terminal .system-tools button,
+  .terminal .contacts:not(.full) a,
+  .terminal .close {
+    width: clamp(40px, 6cqw, 54px);
+    height: clamp(40px, 6cqw, 54px);
+    font-size: clamp(16px, 2.4cqw, 21px);
+  }
+  .terminal .system-bar,
+  .terminal[data-reading-mode='true'] .system-bar {
+    height: clamp(62px, 11cqh, 98px);
+  }
+  .terminal .status-bar,
+  .terminal[data-reading-mode='true'] .status-bar {
+    height: clamp(60px, 10.5cqh, 92px);
+  }
+  .terminal .system-tools {
+    gap: 0.45cqw;
+    margin-right: -1.2cqw;
+  }
+  .terminal[data-reading-mode='true'] .expand {
+    display: none;
+  }
+  .terminal[data-reading-mode='false'] .contacts {
+    margin-right: -1.4cqw;
+  }
+  .terminal .menu a {
+    min-height: 44px;
+  }
+  .terminal[data-expanded='true'][data-reading-mode='false'] .home-view {
+    animation: open-menu 0.52s var(--ease);
+  }
+}
+@keyframes open-menu {
+  0% {
+    opacity: 0;
+  }
+  35% {
+    opacity: 0;
+    transform: translateY(1em);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (max-aspect-ratio: 1/1) {
+  .terminal {
+    --plate: url('/art/slate.webp');
+    --aspect: 1.333334;
+    --plate-width: max(101vw, 75dvh);
+    --x: 0.1974;
+    --y: 0.1417;
+    --w: 0.604;
+    --h: 0.6168;
+    --radius: 4.3% / 3.15%;
+    --device: slate;
+  }
+  .welcome {
+    padding: 4cqh 8cqw 6cqh;
+    justify-content: space-between;
+  }
+  .welcome .city {
+    display: none;
+  }
+  .scene-motion {
+    top: calc(4cqh + 8cqw);
+    right: 6.2cqw;
+  }
+  .welcome-text {
+    max-width: 100%;
+    margin-top: auto;
+    margin-bottom: 6cqh;
+  }
+  .welcome-text strong {
+    font-size: 10cqw;
+  }
+  .welcome-text > span {
+    font-size: 4.42cqw;
+  }
+  .welcome .enter-label {
+    min-height: 44px;
+    height: 8.6cqh;
+    font-size: clamp(13px, 4cqw, 20px);
+  }
+  .welcome-bar img {
+    width: 16cqw;
+    height: 16cqw;
+  }
+  .welcome .local-time {
+    font-size: clamp(11px, 3.9cqw, 17px);
+  }
+  .terminal .silk {
+    inset: 0 auto auto -67%;
+    width: 175%;
+    height: 64%;
+    mask-image: linear-gradient(#000c, #000 32%, #000 66%, transparent);
+  }
+  .terminal[data-expanded='true'] .silk {
+    height: 58%;
+    width: 159%;
+    left: -52%;
+    top: -2%;
+    mask-image: linear-gradient(#0009, #000 42%, transparent);
+  }
+  .terminal[data-expanded='true'] .home-view {
+    justify-content: end;
+    padding-bottom: 3cqh;
+  }
+}
+@media (max-aspect-ratio: 31/50) {
+  .terminal {
+    --plate: url('/art/phone.webp');
+    --aspect: 2.1666667;
+    --plate-width: max(111vw, 47dvh);
+    --x: 0.236;
+    --y: 0.212;
+    --w: 0.526;
+    --h: 0.502;
+    --radius: 12.35% / 6.1%;
+    --device: phone;
+  }
+  .welcome {
+    padding: 3.6cqh 8.4cqw 7cqh;
+  }
+  .scene-motion {
+    top: calc(3.6cqh + 10cqw);
+    right: 4cqw;
+  }
+  .welcome-bar img {
+    width: 20cqw;
+    height: 20cqw;
+  }
+  .welcome .local-time {
+    font-size: clamp(11px, 4.8cqw, 15px);
+  }
+  .welcome .welcome-text {
+    margin-top: auto;
+    margin-bottom: 4.4cqh;
+  }
+  .welcome-text strong {
+    font-size: 15.7cqw;
+  }
+  .welcome-text > span {
+    font-size: max(12px, 5.8cqw);
+  }
+  .welcome .enter-label {
+    width: 100%;
+    font-size: max(13px, 5.8cqw);
+  }
+  .terminal .silk {
+    width: 180%;
+    left: -68%;
+    height: 56%;
+  }
+  .welcome::after {
+    content: '';
+    position: absolute;
+    bottom: 2.2cqh;
+    left: 34%;
+    width: 32%;
+    height: 3px;
+    border-radius: 2px;
+    background: #fff7;
+  }
+}
+@media (max-height: 540px) and (min-aspect-ratio: 1.68/1),
+  (any-pointer: coarse) and (min-aspect-ratio: 1.92/1) {
+  .terminal {
+    --plate: url('/art/sideways.webp');
+    --aspect: 0.473396;
+    --plate-width: max(110vw, 212dvh);
+    --x: 0.2763;
+    --y: 0.296;
+    --w: 0.4458;
+    --h: 0.421;
+    --radius: 6.23% / 13.8%;
+    --device: sideways;
+  }
+  .welcome {
+    padding: 6cqh 7cqw 9cqh;
+  }
+  .scene-motion {
+    top: calc(6cqh + max(17px, min(6cqw, 8.5cqh)));
+  }
+  .welcome .enter-label {
+    min-height: 34px;
+  }
+  .welcome-text strong {
+    font-size: 5.6cqw;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scene-motion {
+    display: none;
+  }
+  .welcome-bar .local-time {
+    margin-right: 0;
+  }
+}
+@media (max-height: 540px) and (min-aspect-ratio: 1.001/1) {
+  .terminal .system-bar,
+  .terminal .status-bar {
+    height: clamp(40px, 13cqh, 60px);
+  }
+  .terminal .menu a {
+    min-height: 30px;
+  }
+}
+.companion {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  user-select: none;
+  isolation: isolate;
+}
+.companion canvas,
+.dragon-shadow,
+.embers,
+.pet {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.dragon-shadow {
+  width: 3.12em;
+  background: radial-gradient(
+    ellipse closest-side,
+    #0e0503cb 14%,
+    #11040269 57%,
+    transparent
+  );
+  border-radius: 50%;
+}
+.dragon-shadow i {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0.82em;
+  height: 62%;
+  background: radial-gradient(
+    ellipse closest-side,
+    #0e0401e8 12%,
+    #1306038c 53%,
+    transparent
+  );
+}
+.dragon-shadow i:nth-child(n + 5) {
+  width: 1.08em;
+  height: 0.45em;
+}
+.companion:not([data-state]) {
+  visibility: hidden;
+}
+.pet {
+  pointer-events: auto;
+  touch-action: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  border-radius: 46%;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.pet:active {
+  cursor: grabbing;
+}
+.pet:focus-visible {
+  outline: 2px dashed #ffba83;
+  outline-offset: 4px;
+}
+.embers i {
+  width: 0.043em;
+  height: 0.043em;
+  border-radius: 50%;
+  position: absolute;
+  background: #fff9d9;
+  box-shadow:
+    0 0 0.04em 0.014em #ff9643,
+    0 0 0.14em 0.038em #ff6026;
+  opacity: 0;
+}

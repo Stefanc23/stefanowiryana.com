@@ -1,74 +1,59 @@
 {
   "name": "stefanowiryana.com",
-  "version": "2.0.2",
+  "version": "3.0.0",
   "private": true,
+  "packageManager": "yarn@4.12.0",
+  "engines": {
+    "node": ">=22.13"
+  },
   "scripts": {
-    "dev": "next dev",
+    "dev": "next dev --hostname 127.0.0.1",
     "build": "next build",
     "start": "next start",
+    "studio:setup": "node scripts/setup-studio.mjs",
     "lint": "eslint .",
-    "prepare": "husky install"
+    "typecheck": "next typegen && tsc --noEmit",
+    "test": "playwright test"
   },
   "lint-staged": {
-    "*.{js,jsx,ts,tsx}": [
+    "*.{js,mjs,jsx,ts,tsx}": [
       "eslint --fix",
       "prettier --write"
     ],
-    "*.{css,scss}": [
-      "prettier --write"
-    ]
+    "*.css": "prettier --write"
   },
   "dependencies": {
-    "@react-three/fiber": "patch:@react-three/fiber@npm%3A9.7.0#./.yarn/patches/@react-three-fiber-npm-9.7.0-cf1e8a8405.patch",
-    "@sanity/icons": "^5.2.1",
-    "@sanity/image-url": "^2.1.1",
-    "@sanity/types": "^6.9.1",
-    "@sanity/ui": "^3.5.2",
-    "@sanity/vision": "^6.9.1",
-    "@types/node": "^26.2.0",
-    "@types/react": "^19.2.18",
-    "@types/react-dom": "^19.2.4",
-    "@types/styled-components": "^5.1.36",
-    "@vercel/analytics": "^2.0.1",
-    "@vercel/speed-insights": "^2.0.0",
-    "framer-motion": "^13.0.0",
-    "motion": "^13.0.0",
-    "next": "^16.3.0",
-    "next-sanity": "^13.3.1",
-    "next-themes": "^0.4.6",
-    "react": "^19.2.8",
-    "react-dom": "^19.2.8",
-    "react-icons": "^5.7.0",
-    "react-is": "^19.2.8",
-    "sanity": "^6.9.1",
-    "sharp": "^0.35.3",
-    "styled-components": "^6.5.1",
-    "three": "^0.185.1"
+    "@fontsource-variable/manrope": "^6.0.0",
+    "@fontsource/ibm-plex-mono": "6.0.0",
+    "@fontsource/ibm-plex-sans": "6.0.0",
+    "@ibm/plex-sans": "2.0.0",
+    "@ibm/plex-serif": "2.0.0",
+    "@libsql/client": "0.18.0",
+    "lucide-react": "1.96.0",
+    "next": "16.5.3",
+    "pdfjs-dist": "6.5.438",
+    "pdfkit": "0.21.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "server-only": "^0.0.1",
+    "sharp": "^0.35.6",
+    "three": "0.188.0",
+    "zod": "4.6.7"
   },
   "devDependencies": {
-    "@eslint/js": "^9.39.1",
-    "@tailwindcss/postcss": "^4.3.3",
-    "@types/react-is": "^19.2.0",
-    "@types/three": "^0.185.4",
-    "@typescript-eslint/eslint-plugin": "^8.66.0",
-    "@typescript-eslint/parser": "^8.66.0",
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.66.1",
+    "@types/node": "^24",
+    "@types/pdfkit": "0.17.7",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@types/three": "0.188.0",
     "eslint": "^9.39.1",
-    "eslint-config-next": "^16.3.0",
-    "eslint-config-prettier": "^10.1.8",
-    "eslint-plugin-import": "^2.32.0",
-    "eslint-plugin-next": "^0.0.0",
-    "eslint-plugin-prettier": "^5.5.6",
-    "eslint-plugin-react-hooks": "^7.1.1",
-    "eslint-plugin-simple-import-sort": "^14.0.0",
-    "eslint-plugin-unused-imports": "^4.4.1",
-    "globals": "^17.9.0",
+    "eslint-config-next": "16.5.3",
     "husky": "^9.1.7",
     "lint-staged": "^17.3.0",
-    "postcss": "^8.5.26",
+    "playwright-core": "1.66.1",
     "prettier": "^3.9.6",
-    "tailwindcss": "^4.3.3",
-    "typescript": "^5.9.3",
-    "typescript-eslint": "^8.66.0"
-  },
-  "packageManager": "yarn@4.12.0"
+    "typescript": "^5.9.3"
+  }
 }

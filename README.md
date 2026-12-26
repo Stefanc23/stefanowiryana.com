@@ -1,88 +1,55 @@
 # stefanowiryana.com
 
-A production-ready personal portfolio for Stefano Wiryana, built with Next.js App Router, TypeScript, Tailwind CSS, and Sanity-backed project case studies.
+Stefano Wiryana’s portfolio lives inside an interactive workstation. It carries over the original SW logo and warm orange palette. The artwork and rigged Blender model of Emberwing are documented in [Artwork](docs/artwork.md).
 
-## Tech Stack
+On desktop, select a section or use the arrow keys and Enter. On phones and tablets, tap **Open portfolio** to zoom into the menu. Emberwing sits on the books on desktop and on the device on mobile. Tap or click to wake him, or wait for him to wake on his own. Click again or press and stroke to pet him. **Simple view** on the homepage opens the portfolio without the scene. **Scene view** brings it back, and the browser remembers the preference. The site falls back to Simple view if WebGL 2 is unavailable.
 
-- Next.js with App Router
-- TypeScript
-- Tailwind CSS
-- Sanity-backed content with typed local fallback data
-- Vercel Analytics and Speed Insights
+Next.js renders the public content on the server. `/profile`, `/career`, `/projects`, and `/projects/[slug]` can be opened directly. The site serves page metadata, social cards, a sitemap, and a downloadable PDF at `/resume`.
 
-## Run Locally
+## Local setup
+
+Use Node.js 22.13 or later. The repository includes its Yarn 4 release, so these commands also work without a global Yarn installation.
 
 ```bash
-yarn install
-yarn dev
+node .yarn/releases/yarn-4.12.0.cjs install --immutable
+node .yarn/releases/yarn-4.12.0.cjs studio:setup
+node .yarn/releases/yarn-4.12.0.cjs dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000).
+Open [the portfolio](http://127.0.0.1:3000) and [Studio](http://127.0.0.1:3000/studio). `studio:setup` creates a random `STUDIO_PASSWORD` in the ignored `.env.local` file and preserves an existing password. Read it locally to sign in. Restart the server after changing environment variables. The rest of the supported configuration is listed in [`.env.example`](.env.example).
 
-## Quality Checks
+The local database starts at `.portfolio/content.db`. The first run initializes it with the examples in [`src/lib/seed.ts`](src/lib/seed.ts). Review the example biography, roles, projects, contact information, and résumé before making the site public. There is no automated Sanity migration. Transfer any content you want to retain through Studio and upload its artwork again.
+
+## Edit and publish
+
+1. **Profile** controls identity, portrait, biography, location and clock, skills, interests, contact links, and menu labels. An empty contact field hides that link. **Career** and **Projects** let you add, edit, remove, and reorder entries. Projects have individual URLs and support uploaded covers or built-in illustrations. Under **Search and sharing** in Profile and each project, you can override page titles and search descriptions. Leave those fields blank to generate them from the published content.
+2. **Résumé** controls the filename, Modern or Classic template, accent color, A4 or US Letter, text size, and contact visibility. The name, headline, and summary can inherit the profile or use PDF-specific text. Add, hide, and reorder sections. Choose which roles and projects appear in the PDF from their respective editors.
+3. **Preview PDF** renders the current edits. Inspect or download the actual PDF before saving or publishing. The bundled IBM Plex fonts cover Latin, Greek, and Cyrillic, including accented Latin and Vietnamese. Some scripts and emoji can have missing glyphs.
+4. **Save draft** stores a private version. **Preview** opens the saved draft as a website, with access restricted to a signed-in Studio session. JPEG, PNG, and WebP images up to 4 MB and 25 megapixels are converted to WebP. Uploaded images are publicly available while they are referenced by a published portrait or project cover.
+5. **Publish** applies the portfolio and résumé together. **Discard draft** reloads the current publication. **Restore previous** copies the most recent prior publication into the draft for review. Publish the restored draft to make it live. If a second tab saves first, Studio rejects the stale save and keeps the unsaved edits in that tab so you can copy them before reloading.
+
+## Production configuration and backups
+
+Run the Next.js app in a Node.js runtime with durable database storage. On a persistent Node host, set `PORTFOLIO_DATABASE_URL` to a `file:` URL on a mounted volume that survives deploys. On Vercel or another serverless host, configure a remote libSQL database and set `PORTFOLIO_DATABASE_TOKEN` to its server-side token. Use a separate database for preview environments. A Vercel or AWS Lambda deployment without a remote database serves the bundled examples and disables Studio.
+
+Set `NEXT_PUBLIC_SITE_URL` to the canonical public HTTPS URL before building and set `STUDIO_PASSWORD` to a private value of at least 20 characters in your deployment environment. Use a generated password for the single editor. Keep the password and database token in server-side secret storage. Serve Studio over HTTPS and have the reverse proxy preserve the public `Host` header so Studio can verify the browser origin. Changing the password invalidates existing editor sessions.
+
+Back up the full database, which holds the draft, live publication, previous publication, and uploaded image bytes. For a local file, use SQLite’s online backup command with the database path and a private backup location, such as the following command from the repository root.
 
 ```bash
-yarn lint
-yarn build
+umask 077
+sqlite3 .portfolio/content.db ".backup '/private/backups/portfolio.db'"
 ```
 
-## Deploy to Vercel
+For remote libSQL, use the provider’s database backup or export facility and include binary columns. Test your backups by restoring to a separate database and opening the site, Studio, an uploaded image, and the résumé from that copy.
 
-1. Import this repository in Vercel.
-2. Use the default Next.js framework preset.
-3. Set the Sanity environment variables from `.env.example`.
-4. Deploy.
-
-## Sanity Integration Notes
-
-The portfolio reads from Sanity when `NEXT_PUBLIC_SANITY_PROJECT_ID` and
-`NEXT_PUBLIC_SANITY_DATASET` are set. Otherwise, it uses typed local fallback
-content from `src/data/mockContent.ts`, so local development remains usable
-without CMS credentials. A configured but empty or unavailable Sanity dataset
-does not publish the fallback projects.
-
-Content mapping is centralized in `src/data/portfolioContent.ts`. One tagged
-GROQ request reads About, Experience, and Project documents, then maps each
-section independently so an incomplete document does not hide valid CMS data:
-
-- `src/types/content.ts` for shared experience, project-summary, and
-  project-detail contracts.
-- `src/sanity/lib/client.ts` for the configured Sanity client.
-- `src/data/portfolioContent.ts` contains the About and Experience query.
-- `src/data/projectContent.ts` contains focused project listing, case-study,
-  navigation, and sitemap queries.
-- Sanity profile and project images are rendered with Next.js image optimization.
-- `src/data/mockContent.ts` remains the local fallback for previews and tests.
-
-Projects use a fixed case-study template and publish at `/projects/[slug]`.
-Legacy project fields are intentionally unsupported; recreate project documents
-with the current Studio schema before promoting the redesigned section.
-
-The production homepage at `/` keeps the original projects WIP presentation
-while the redesigned Sanity-backed collection is available at `/dev` for
-content review. The preview route is marked `noindex`; once the new project
-documents are published and reviewed, promote the `Projects` component from
-that route into the homepage.
-
-Required environment variables for a real Sanity project:
+## Checks
 
 ```bash
-NEXT_PUBLIC_SANITY_PROJECT_ID=
-NEXT_PUBLIC_SANITY_DATASET=production
-NEXT_PUBLIC_SANITY_API_VERSION=2025-01-01
-SANITY_REVALIDATE_SECRET=
+node .yarn/releases/yarn-4.12.0.cjs lint
+node .yarn/releases/yarn-4.12.0.cjs typecheck
+node .yarn/releases/yarn-4.12.0.cjs build
+node .yarn/releases/yarn-4.12.0.cjs test
 ```
 
-`SANITY_REVALIDATE_SECRET` is only needed for the Sanity webhook at
-`POST /api/revalidate`. Configure the same secret in Sanity so its webhook
-signature can be verified. Keep it server-only; query-string and `NEXT_PUBLIC_*`
-revalidation secrets are intentionally unsupported.
-
-Create a unique value with `openssl rand -base64 32`, place it in `.env.local`
-and the Vercel server environment, then paste that exact value into the Sanity
-webhook's secret field at **Settings → API → Webhooks**. It is an authentication
-secret, not a Sanity API token, and must never be committed or exposed with a
-`NEXT_PUBLIC_` prefix.
-
-See `docs/website-enhancement-plan.md` for the current UI/CMS audit and the
-recommended enhancement sequence.
+Playwright starts the production build on a separate port with a disposable database and a test password. It uses `/usr/bin/chromium` if available. Otherwise, run `node .yarn/releases/yarn-4.12.0.cjs playwright install chromium` or set `CHROMIUM_PATH` to an installed Chromium binary.

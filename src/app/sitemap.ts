@@ -1,22 +1,15 @@
 import type { MetadataRoute } from 'next';
-
-import { getProjectRoutes } from '@/data/projectContent';
+import { panels } from '@/lib/routes';
+import { pageUrl, siteOrigin } from '@/lib/seo';
+import { published } from '@/lib/store';
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const projects = await getProjectRoutes();
-
-  return [
-    {
-      url: 'https://stefanowiryana.com',
-      lastModified: new Date(),
-      changeFrequency: 'monthly',
-      priority: 1,
-    },
-    ...projects.map(({ slug, updatedAt }) => ({
-      url: `https://stefanowiryana.com/projects/${slug}`,
-      lastModified: updatedAt ? new Date(updatedAt) : undefined,
-      changeFrequency: 'monthly' as const,
-      priority: 0.7,
-    })),
+  const content = await published();
+  const origin = siteOrigin();
+  const paths = [
+    '/',
+    ...panels.map((panel) => '/' + panel),
+    ...content.projects.map(({ slug }) => '/projects/' + slug),
   ];
+  return paths.map((path) => ({ url: pageUrl(path, origin) }));
 }
