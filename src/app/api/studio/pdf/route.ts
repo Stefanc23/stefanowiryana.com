@@ -5,7 +5,7 @@ import { failure, guard, readJson, signedIn } from '@/lib/studio-auth';
 
 export async function GET() {
   if (!(await signedIn())) return failure('Please sign in.', 401);
-  return pdfResponse((await editorState()).data);
+  return pdfResponse((await editorState()).data, true);
 }
 
 export async function POST(request: Request) {

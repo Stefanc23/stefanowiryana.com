@@ -6,7 +6,7 @@ On desktop, select a section or use the arrow keys and Enter. On phones and tabl
 
 **Sound** starts soft wind, parchment turns and Emberwing’s trill. Hover or focus Sound to adjust ambience and effects separately. Your browser remembers the mix and mute state. Returning visitors may need to interact before playback resumes.
 
-Next.js renders the public content on the server. `/profile`, `/career`, `/projects`, and `/projects/[slug]` can be opened directly. The site serves page metadata, social cards, a sitemap, and a downloadable PDF at `/resume`.
+Next.js renders the public content on the server. `/profile`, `/career`, `/projects`, and `/projects/[slug]` can be opened directly. The site serves page metadata, social cards, a sitemap, and an inline PDF preview at `/resume` that opens in a new tab and can be downloaded from the viewer.
 
 ## Project evolution
 
@@ -47,7 +47,7 @@ Keep the production write token on the server. Never commit `.env.local` or shar
 
 ## Production configuration and backups
 
-For Vercel project `stfn`, configure Production environment variables with the Turso URL in `PORTFOLIO_DATABASE_URL`, a write-capable token in `PORTFOLIO_DATABASE_TOKEN`, and the two Studio secrets below. Set `NEXT_PUBLIC_SITE_URL` to `https://stefanowiryana.com`. Leave local test, password and source variables unset in production. Use a separate database for previews.
+For Vercel project `stfn`, configure Production environment variables with the Turso URL in `PORTFOLIO_DATABASE_URL`, a write-capable token in `PORTFOLIO_DATABASE_TOKEN`, and the two Studio secrets below. Set `NEXT_PUBLIC_SITE_URL` to `https://www.stefanowiryana.com`. Leave local test, password and source variables unset in production. Use a separate database for previews.
 
 The first production request initializes an empty database with bundled content. For an existing local portfolio, import its published data and media before deployment using the guarded script below. Back up existing remote data before any import.
 

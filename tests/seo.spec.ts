@@ -18,6 +18,30 @@ const canonical = (path: string) =>
 const cardPath = (path: string) =>
   path === '/' ? '/opengraph-image' : '/social' + path;
 
+test('retired portfolio origins redirect permanently and never appear in canonicals', async ({
+  request,
+}) => {
+  const live = 'https://www.stefanowiryana.com';
+  for (const host of ['stfn.vercel.app', 'stefanowiryana.com']) {
+    expect(siteOrigin('https://' + host)).toBe(live);
+    for (const path of ['/', projectPath + '?ref=profile', '/sitemap.xml']) {
+      const response = await request.get(path, {
+        headers: { host },
+        maxRedirects: 0,
+      });
+      expect(response.status(), host + path).toBe(308);
+      expect(new URL(response.headers().location).href).toBe(live + path);
+    }
+  }
+  for (const host of ['www.stefanowiryana.com', 'stfn-preview.vercel.app']) {
+    const response = await request.get('/', {
+      headers: { host },
+      maxRedirects: 0,
+    });
+    expect(response.status(), host).toBe(200);
+  }
+});
+
 test('every published page serves unique metadata, structured data and sharing artwork', async ({
   request,
   page,

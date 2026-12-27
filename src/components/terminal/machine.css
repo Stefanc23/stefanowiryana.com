@@ -160,7 +160,6 @@
   --inner: black;
   --outer: transparent;
   color: var(--orange);
-  letter-spacing: 0.14em;
   text-align: right;
   user-select: none;
 }

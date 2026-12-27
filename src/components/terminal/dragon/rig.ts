@@ -139,8 +139,8 @@ function tailCurve(chain: Bone[]) {
         yaw +
         0.133 * m.life * sin(delay);
       // Uncurl behind the hips in local space as the body banks.
-      const bank = unit((yaw + 0.57) / 0.62);
-      const trail = -2.34 + 1.52 * bank + 0.13 * sin(delay) - yaw * 0.25;
+      const bank = unit((yaw + heading + 0.85) / 1.7);
+      const trail = -2.34 + 1.52 * bank + 0.13 * sin(delay) - yaw;
       const angle = groundAngle + (trail - groundAngle) * m.air;
       const lift =
         up[i] + 0.058 * m.life * cos(delay) + 0.085 * m.air + 0.065 * m.fond;

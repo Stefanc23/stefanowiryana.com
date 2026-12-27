@@ -60,6 +60,17 @@ const nextConfig: NextConfig = {
   },
   async redirects() {
     return [
+      {
+        source: '/:path*',
+        has: [
+          {
+            type: 'host',
+            value: '(?:stfn\\.vercel\\.app|stefanowiryana\\.com)',
+          },
+        ],
+        destination: 'https://www.stefanowiryana.com/:path*',
+        permanent: true,
+      },
       { source: '/dev', destination: '/projects', permanent: true },
       {
         source: '/site.webmanifest',

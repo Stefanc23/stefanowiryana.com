@@ -110,17 +110,20 @@ export async function play(
     if (flight < 1 && start && stage.desk) {
       // Work in screen space while the camera moves. Clear the bezel
       // horizontally on descent and brake before placing the paws.
-      const t = ease(0, 0.87, flight);
-      const horizontal = focused ? t : ease(0, 0.77, flight);
+      const t = ease(0.18, 0.83, flight);
+      const horizontal = ease(0.24, focused ? 0.83 : 0.77, flight);
       const air = ease(0, 0.19, flight) * (1 - ease(0.67, 0.87, flight));
-      const arc = Math.sin(Math.PI * Math.min(1, flight / 0.87));
+      const arc = Math.sin(Math.PI * unit((flight - 0.18) / 0.65));
       const dx = bounds.left + p.x - start.x;
       const settle = Math.sin(Math.PI * unit((flight - 0.87) / 0.13));
       p.x -= dx * (1 - horizontal);
       p.floor += (start.y - bounds.top - p.floor) * (1 - t);
       const room = Math.max(0, bounds.top + p.floor - 3.5 * p.scale);
       p.lift = Math.min(room / p.scale, arc * 1.42) - 0.04 * settle;
-      const bank = Math.tanh(dx / 96);
+      // Pivot on the perch, hold the travel heading until touchdown,
+      // then turn back toward the visitor. The bind pose faces right.
+      const bank = Math.sign(dx);
+      const turn = 1 - ease(0.83, 1, flight);
       p.motion.air = air;
       p.motion.tail += (1 - p.motion.tail) * (1 - ease(0.68, 1, flight));
       p.motion.spread = 0.9 * air;
@@ -129,8 +132,8 @@ export async function play(
       p.motion.settle = settle;
       p.motion.nod = (focused ? 1 : -0.85) * arc + air * (t - 0.5) - settle;
       p.motion.tilt = -0.12 * bank * arc;
-      p.yaw += (flightYaw(bank) - p.yaw) * air;
-      p.motion.look += (bank * 0.15 - p.motion.look) * air;
+      p.yaw += (flightYaw(bank) - p.yaw) * turn;
+      p.motion.look += (bank * 0.15 - p.motion.look) * turn;
       p.motion.stride *= ease(0.87, 1, flight);
       p.motion.profile += (0.42 - p.motion.profile) * air;
       // A focus reversal can start mid-stride or mid-wingbeat.
@@ -168,7 +171,8 @@ export async function play(
     };
 
     if (!stopped() && stage.desk) {
-      const weight = 1 - affection;
+      const weight =
+        (1 - affection) * ease(0.87, 1, flight) * (1 - p.motion.active);
       p.motion.gazeX = eyesX * weight;
       p.motion.gazeY = eyesY * weight;
       p.motion.look += weight * (headX < 0 ? 0.47 : 0.245) * headX;

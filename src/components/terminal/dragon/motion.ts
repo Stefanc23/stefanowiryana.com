@@ -66,7 +66,7 @@ function travel(a: number, b: number, time: number) {
 // The shoulders and hips already face slightly right in the bind pose.
 export const heading = 0.56;
 // Bank in three-quarter view so the far wing stays visible through the downstroke.
-export const flightYaw = (direction: number) => direction * 0.31 - 0.26;
+export const flightYaw = (direction: number) => direction * 0.85 - heading;
 export const duration = 20;
 export const jumping = (t: number) =>
   (t > 3 && t < 4.16) || (t > 15.6 && t < 16.83);
@@ -105,8 +105,8 @@ export function pose(
   const blink = arch(0.32, 0.51, phase) + arch(3.93, 4.11, phase);
   // Face along the ledge before planting the first paw. Only look out at
   // the visitor while stationary, with the return turn finished before travel.
-  const right = ease(2.65, 3.97, t) - ease(8.55, 9.27, t);
-  const left = ease(10.79, 11.73, t) - ease(16.08, 17.08, t);
+  const right = ease(2.65, 3, t) - ease(8.55, 9.27, t);
+  const left = ease(10.79, 11.73, t) - ease(16.83, 17.35, t);
   const profile = right + left;
   const yaw =
     (PI / 2 - heading) * right - (PI / 2 + heading) * left - 0.193 * tease;
@@ -131,7 +131,7 @@ export function pose(
     spread: air * (desk ? 0.72 : 1) + excitement * 0.438 + 0.124 * fond,
     flutter: sin(hop * PI * 4) * air,
     tail: desk ? windowed(1.47, 18.97, t, 1.46) : 1,
-    returnTrip: ease(8.72, 11.73, t) - ease(16.08, 17.08, t),
+    returnTrip: ease(8.72, 11.73, t) - ease(16.83, 17.35, t),
     fond,
     nod:
       life *

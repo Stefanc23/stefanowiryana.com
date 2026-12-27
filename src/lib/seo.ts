@@ -2,7 +2,8 @@ import type { Metadata } from 'next';
 import type { ScreenContent } from './content';
 import type { PublicRoute } from './routes';
 
-const defaultOrigin = 'https://stefanowiryana.com';
+const defaultOrigin = 'https://www.stefanowiryana.com';
+const redirectedHosts = ['stefanowiryana.com', 'stfn.vercel.app'];
 const localHosts = ['localhost', '127.0.0.1', '[::1]'];
 
 export function siteOrigin(configured = process.env.NEXT_PUBLIC_SITE_URL) {
@@ -18,7 +19,9 @@ export function siteOrigin(configured = process.env.NEXT_PUBLIC_SITE_URL) {
     !url.search &&
     !url.hash
   ) {
-    return url.origin;
+    // Older deployments have the apex configured as NEXT_PUBLIC_SITE_URL.
+    // Canonicals, social cards and sitemaps must all use the final host.
+    return redirectedHosts.includes(url.hostname) ? defaultOrigin : url.origin;
   }
   return defaultOrigin;
 }

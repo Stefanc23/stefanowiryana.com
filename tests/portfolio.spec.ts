@@ -1,5 +1,4 @@
 import { createHash } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
 import AxeBuilder from '@axe-core/playwright';
 import {
   devices,
@@ -134,7 +133,7 @@ test('desktop keyboard opens the menu, moves focus and returns with Escape', asy
   await expect(profileLink).toBeFocused();
   await page.keyboard.press('ArrowUp');
   await expect(
-    menu(page).getByRole('link', { name: `Download ${resume} (PDF)` }),
+    menu(page).getByRole('link', { name: `Preview ${resume} (PDF, new tab)` }),
   ).toBeFocused();
   await page.keyboard.press('ArrowRight');
   await expect(profileLink).toBeFocused();
@@ -180,7 +179,7 @@ test('project navigation preserves history and restores focus to the originating
   await expect(projectRow).toBeFocused();
 });
 
-test('downloads a PDF from the menu and exposes sound, motion and display controls', async ({
+test('previews a PDF in a new tab and exposes sound, motion and display controls', async ({
   page,
 }) => {
   await openScene(page);
@@ -201,20 +200,24 @@ test('downloads a PDF from the menu and exposes sound, motion and display contro
   await sound.click();
   await expect(sound).toHaveAttribute('aria-pressed', 'false');
 
-  const [download] = await Promise.all([
-    page.waitForEvent('download'),
+  const [preview] = await Promise.all([
+    page.context().waitForEvent('page'),
     menu(page)
-      .getByRole('link', { name: `Download ${resume} (PDF)` })
+      .getByRole('link', { name: `Preview ${resume} (PDF, new tab)` })
       .click(),
   ]);
-  expect(download.suggestedFilename()).toBe(seed.resume.filename);
-  expect(
-    (await readFile(await download.path())).subarray(0, 5).toString(),
-  ).toBe('%PDF-');
+  await expect(preview).toHaveURL(/\/resume$/);
+  const pdf = await page.request.get('/resume');
+  expect(pdf.headers()['content-disposition']).toBe(
+    `inline; filename="${seed.resume.filename}"`,
+  );
+  expect((await pdf.body()).subarray(0, 5).toString()).toBe('%PDF-');
+  await preview.close();
   await page.getByRole('button', { name: 'Expand display' }).click();
   await expect(page.locator('.companion')).toHaveAttribute(
     'data-perch',
     'monitor',
+    { timeout: 15000 },
   );
   await expect(menu(page)).toBeVisible();
   const sky = page.locator('.environment canvas');
@@ -226,6 +229,7 @@ test('downloads a PDF from the menu and exposes sound, motion and display contro
   await expect(page.locator('.companion')).toHaveAttribute(
     'data-perch',
     'desk',
+    { timeout: 15000 },
   );
 });
 

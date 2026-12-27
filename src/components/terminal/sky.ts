@@ -55,7 +55,12 @@ function glow(
   pen.fillRect(x - r, y - r, 2 * r, 2 * r);
 }
 
-type FlightPath = { left: number; right: number; altitude: number };
+type FlightPath = {
+  left: number;
+  right: number;
+  lastPane: number;
+  altitude: number;
+};
 
 function flock(pen: Pen, phase: number, reverse: boolean, pass?: FlightPath) {
   // Every bird traverses the entire window, including the delayed last pair.
@@ -220,20 +225,19 @@ function duel(pen: Pen, t: number) {
   }
 }
 
-function meteorShower(pen: Pen, t: number, pass?: FlightPath) {
+function meteorShower(pen: Pen, t: number, side: boolean, pass?: FlightPath) {
   pen.save();
   pen.globalCompositeOperation = 'lighter';
   const left = pass?.left ?? 212,
     right = pass?.right ?? 1460;
   const scale = pass ? 0.32 : 1;
+  const lead = pass ? (side ? pass.lastPane : left + 56) : side ? 1332 : 330;
   for (let i = 0; i < 26; i++) {
     const age = (t - (i ? 1.8 + i * 0.21 : 0)) / (i ? 2.45 : 4.8);
     if (age <= 0 || age >= 1) continue;
     const energy = sin(PI * age);
-    const x =
-      left +
-      (right - left) * (i ? (0.618 * i) % 1 : 0.18) +
-      scale * (104 - 240 * age);
+    const center = i ? left + (right - left) * ((0.618 * i) % 1) : lead;
+    const x = center + scale * (120 - 240 * age);
     const y = (pass?.altitude ?? 160) + scale * (-105 + age * (i ? 192 : 294));
     const size = scale * (i ? 0.18 + 0.25 * sin(i) ** 2 : 1);
     const length = 170 * size;
@@ -276,24 +280,46 @@ function valley(pen: Pen, t: number) {
 
 // Schedule against scene time so pausing never skips a pass or queues a burst.
 function weather(pen: Pen, pass?: FlightPath) {
-  const lengths = [pass ? 10 : 21, 14, 24, 8, 1.6, 12, 10];
-  let spectacle = 34 + Math.random() * 32;
-  let nextMajor = Math.random() < 0.5 ? 5 : 6;
+  const lengths = [pass ? 10 : 21, 14, 24, 8, 1.6];
+  // Major events run on their own clock, so a long flock or lantern
+  // pass can't postpone them. Keep the clash inside a clear lancet.
+  let majorStart = -1;
+  let duelNext = Math.random() < 0.5;
+  let majorSide = Math.random() < 0.5;
+  let majorSpeed = 1;
+  const major = (now: number) => {
+    if (majorStart < 0) majorStart = now + 7 + Math.random() * 10;
+    if (now < majorStart) return;
+    const age = (now - majorStart) * majorSpeed;
+    if (age >= (duelNext ? 12 : 10)) {
+      majorStart = now + 26 + Math.random() * 36;
+      duelNext = !duelNext;
+      majorSpeed = 0.86 + Math.random() * 0.28;
+      majorSide = Math.random() < 0.5;
+      return;
+    }
+    if (!duelNext) return meteorShower(pen, age, majorSide, pass);
+    pen.save();
+    if (pass) {
+      pen.translate(majorSide ? pass.lastPane : pass.left + 56, pass.altitude);
+      pen.scale(0.42, 0.42);
+    } else {
+      pen.translate(majorSide ? 330 : 1332, 207);
+      pen.scale(0.94, 0.94);
+    }
+    duel(pen, age);
+    pen.restore();
+  };
   let event = -1,
     start = 0,
     next = 0,
     speed = 1,
     side = false;
   return (now: number) => {
+    major(now);
     if (now >= next) {
-      if (now >= spectacle) {
-        event = nextMajor;
-        nextMajor = event === 5 ? 6 : 5;
-        spectacle = now + 72 + Math.random() * 65;
-      } else {
-        const choices = [0, 1, 2, 3, 4].filter((value) => value !== event);
-        event = choices[Math.floor(Math.random() * choices.length)];
-      }
+      const choices = [0, 1, 2, 3, 4].filter((value) => value !== event);
+      event = choices[Math.floor(Math.random() * choices.length)];
       start = now + 1 + Math.random() * 4;
       speed = 0.78 + Math.random() * 0.43;
       side = Math.random() < 0.5;
@@ -303,7 +329,6 @@ function weather(pen: Pen, pass?: FlightPath) {
     if (t < 0) return;
     if (event === 0) return flock(pen, t, side, pass);
     if (event === 1) return dragon(pen, t, pass);
-    if (event === 6) return meteorShower(pen, t, pass);
 
     pen.save();
     // Use one pane for close windblown leaves and distant streaks of light.
@@ -311,9 +336,7 @@ function weather(pen: Pen, pass?: FlightPath) {
       pen.translate(side ? pass.right - 60 : pass.left + 60, pass.altitude);
       pen.scale(0.43, 0.43);
     } else pen.translate(side ? 1330 : 330, 205);
-    if (event === 5) {
-      duel(pen, t);
-    } else if (event === 2) {
+    if (event === 2) {
       pen.globalCompositeOperation = 'lighter';
       for (let i = 0; i < 7; i++) {
         const age = (t - i * 1.6) / 14;
@@ -382,7 +405,7 @@ function steam(pen: Pen, t: number, x: number, y: number, height: number) {
     haze.addColorStop(0.19 + 0.12 * sin(phase), '#ffe7cc');
     haze.addColorStop(1, 'transparent');
     pen.strokeStyle = haze;
-    pen.globalAlpha = 0.012 + 0.006 * sin(phase);
+    pen.globalAlpha = 0.024 + 0.009 * sin(phase);
     for (let j = 1; j <= 7; j++) {
       pen.lineWidth = 0.018 * j;
       pen.stroke(path);
@@ -493,6 +516,10 @@ function handheldSky(
   const pass = {
     left: panes[0][0] - 24,
     right: panes.at(-1)![1] + 24,
+    lastPane: panes
+      .filter(([a, b]) => b - a > 40)
+      .map(([a, b]) => (a + b) / 2)
+      .at(-1)!,
     altitude,
   };
   const events = weather(pen, pass);

@@ -9,7 +9,7 @@ import {
   BriefcaseBusiness,
   ChevronRight,
   CornerDownLeft,
-  Download,
+  ExternalLink,
   FileText,
   Folder,
   Maximize,
@@ -96,7 +96,7 @@ function Menu({
             <Icon aria-hidden className="item-icon" />
             <span>{content.labels[item]}</span>
             {item === 'resume' && (
-              <Download aria-hidden className="down-icon" />
+              <ExternalLink aria-hidden className="down-icon" />
             )}
           </>
         );
@@ -104,8 +104,9 @@ function Menu({
           <a
             key={item}
             href={preview ? '/api/studio/pdf' : '/resume'}
-            aria-label={'Download ' + content.labels.resume + ' (PDF)'}
-            download
+            aria-label={'Preview ' + content.labels.resume + ' (PDF, new tab)'}
+            target="_blank"
+            rel="noopener noreferrer"
           >
             {inner}
           </a>
@@ -170,7 +171,7 @@ function Home({
               >
                 <span className="role-prefix">Security Solution</span>
                 <span aria-hidden="true" className="role-alternate">
-                  AI Prompt
+                  Gen AI Prompt
                 </span>
               </span>{' '}
               Engineer
@@ -353,7 +354,7 @@ export function Terminal({ content }: { content: ScreenContent }) {
           if (target.closest('.pet')) play('purr');
           else if (
             target.closest(
-              '.menu a[download],.welcome,.expand,.view-preference,.restore-scene',
+              '.menu a[target],.welcome,.expand,.view-preference,.restore-scene',
             )
           )
             play('page');
@@ -437,7 +438,7 @@ export function Terminal({ content }: { content: ScreenContent }) {
                   (event.target as Element).closest<HTMLAnchorElement>(
                     '.menu a',
                   ) ?? items[index];
-                if (!row.hasAttribute('download')) row.click();
+                if (!row.target) row.click();
                 else row.focus({ preventScroll: true });
               }
             }}
