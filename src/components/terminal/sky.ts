@@ -225,37 +225,37 @@ function duel(pen: Pen, t: number) {
   }
 }
 
-function meteorShower(pen: Pen, t: number, side: boolean, pass?: FlightPath) {
-  pen.save();
-  pen.globalCompositeOperation = 'lighter';
-  const left = pass?.left ?? 212,
-    right = pass?.right ?? 1460;
-  const scale = pass ? 0.32 : 1;
-  const lead = pass ? (side ? pass.lastPane : left + 56) : side ? 1332 : 330;
-  for (let i = 0; i < 26; i++) {
-    const age = (t - (i ? 1.8 + i * 0.21 : 0)) / (i ? 2.45 : 4.8);
-    if (age <= 0 || age >= 1) continue;
-    const energy = sin(PI * age);
-    const center = i ? left + (right - left) * ((0.618 * i) % 1) : lead;
-    const x = center + scale * (120 - 240 * age);
-    const y = (pass?.altitude ?? 160) + scale * (-105 + age * (i ? 192 : 294));
-    const size = scale * (i ? 0.18 + 0.25 * sin(i) ** 2 : 1);
-    const length = 170 * size;
-    const trail = pen.createLinearGradient(x, y, x + length, y - length);
-    trail.addColorStop(0, '#fff9cf');
-    trail.addColorStop(0.22, '#ff872ba8');
-    trail.addColorStop(1, 'transparent');
-    pen.globalAlpha = energy;
-    pen.fillStyle = trail;
-    pen.beginPath();
-    pen.moveTo(x - 3 * size, y - 3 * size);
-    pen.lineTo(x + length, y - length * (i ? 0.8 : 1.225));
-    pen.lineTo(x + 3 * size, y + 3 * size);
-    pen.fill();
-    glow(pen, x, y, 30 * size, '#ff5916', energy * 0.72);
-    glow(pen, x, y, 8 * size, '#ffeeb3', energy);
+// A close leader and two pairs at different depths cross the whole valley.
+// Enter and leave beyond the masonry, including the trailing tails.
+const formation = [
+  [1.4, -46, 0.42],
+  [1.65, 54, 0.49],
+  [0.71, 37, 0.69],
+  [0.88, -34, 0.78],
+  [0, 0, 1.38],
+];
+
+function flyover(pen: Pen, t: number, reverse: boolean, pass?: FlightPath) {
+  const scale = pass ? 0.39 : 1;
+  const left = (pass?.left ?? 268) - 106 * scale;
+  const right = (pass?.right ?? 1397) + 106 * scale;
+  for (const [delay, offset, size] of formation) {
+    const u = (t - delay) / 14;
+    if (u < 0 || u > 1) continue;
+    const phase = t * (1.16 - size * 0.31) + delay * 2;
+    const rise = 49 * sin(PI * u) + 9 * sin(phase * 1.3);
+    const x = reverse ? left + u * (right - left) : right - u * (right - left);
+    const altitude = pass ? pass.altitude + 12 : 234;
+    const y = altitude + scale * (offset - rise);
+    const span = scale * size * (0.82 + 0.3 * sin(PI * u));
+    pen.save();
+    pen.translate(x, y);
+    pen.scale(reverse ? -span : span, span);
+    pen.rotate(0.13 * cos(PI * u) + 0.06 * cos(phase * 1.3));
+    pen.globalAlpha = 0.2 + 0.47 * size;
+    silhouette(pen, phase, u);
+    pen.restore();
   }
-  pen.restore();
 }
 
 const castleLights = [
@@ -280,7 +280,7 @@ function valley(pen: Pen, t: number) {
 
 // Schedule against scene time so pausing never skips a pass or queues a burst.
 function weather(pen: Pen, pass?: FlightPath) {
-  const lengths = [pass ? 10 : 21, 14, 24, 8, 1.6];
+  const lengths = [pass ? 10 : 21, 14, 24, 8];
   // Major events run on their own clock, so a long flock or lantern
   // pass can't postpone them. Keep the clash inside a clear lancet.
   let majorStart = -1;
@@ -291,14 +291,14 @@ function weather(pen: Pen, pass?: FlightPath) {
     if (majorStart < 0) majorStart = now + 7 + Math.random() * 10;
     if (now < majorStart) return;
     const age = (now - majorStart) * majorSpeed;
-    if (age >= (duelNext ? 12 : 10)) {
+    if (age >= (duelNext ? 12 : 16)) {
       majorStart = now + 26 + Math.random() * 36;
       duelNext = !duelNext;
       majorSpeed = 0.86 + Math.random() * 0.28;
       majorSide = Math.random() < 0.5;
       return;
     }
-    if (!duelNext) return meteorShower(pen, age, majorSide, pass);
+    if (!duelNext) return flyover(pen, age, majorSide, pass);
     pen.save();
     if (pass) {
       pen.translate(majorSide ? pass.lastPane : pass.left + 56, pass.altitude);
@@ -318,7 +318,7 @@ function weather(pen: Pen, pass?: FlightPath) {
   return (now: number) => {
     major(now);
     if (now >= next) {
-      const choices = [0, 1, 2, 3, 4].filter((value) => value !== event);
+      const choices = [0, 1, 2, 3].filter((value) => value !== event);
       event = choices[Math.floor(Math.random() * choices.length)];
       start = now + 1 + Math.random() * 4;
       speed = 0.78 + Math.random() * 0.43;
@@ -331,7 +331,7 @@ function weather(pen: Pen, pass?: FlightPath) {
     if (event === 1) return dragon(pen, t, pass);
 
     pen.save();
-    // Use one pane for close windblown leaves and distant streaks of light.
+    // Use one pane for close windblown leaves and distant lanterns.
     if (pass) {
       pen.translate(side ? pass.right - 60 : pass.left + 60, pass.altitude);
       pen.scale(0.43, 0.43);
@@ -366,19 +366,6 @@ function weather(pen: Pen, pass?: FlightPath) {
         );
         pen.fill();
       }
-    } else {
-      const u = t / lengths[event];
-      pen.translate(110 - u * 210, -60 + u * 86);
-      const tail = pen.createLinearGradient(0, 0, 64, -26);
-      tail.addColorStop(0, '#fff2ce');
-      tail.addColorStop(1, 'transparent');
-      pen.globalAlpha = sin(u * PI);
-      pen.strokeStyle = tail;
-      pen.beginPath();
-      pen.moveTo(0, 0);
-      pen.lineTo(64, -26);
-      pen.stroke();
-      glow(pen, 0, 0, 4, '#fff2ce', sin(u * PI));
     }
     pen.restore();
   };
