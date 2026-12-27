@@ -53,9 +53,9 @@ Set `NEXT_PUBLIC_SITE_URL` to your canonical HTTPS address. Serve Studio over HT
 
 ### Authenticator sign-in
 
-1. Run `node scripts/setup-authenticator.mjs` on your computer. It creates a private, ignored `.env.authenticator.local` file and preserves any existing enrollment.
+1. Run `node scripts/setup-authenticator.mjs` on your computer. It adds missing authenticator and encryption keys to the private, ignored `.env.local` file and preserves existing keys.
 2. In your authenticator, add a time-based account named Portfolio Studio using only the value after `STUDIO_TOTP_SECRET=`. Use six digits, SHA-1 and a 30-second interval. Keep a recovery copy of the secret in a password manager.
-3. Set `STUDIO_TOTP_SECRET` from that file and `STUDIO_ENCRYPTION_KEY` from the independent, ignored `.env.studio-key.local` in your hosting secret manager. Keep a private backup of both. Remove `STUDIO_PASSWORD` and `STUDIO_LOCAL_TEST` there. Restart and use a fresh authenticator code at `/studio`. Each time step is accepted once, with one step of clock drift.
+3. Set `STUDIO_TOTP_SECRET` and `STUDIO_ENCRYPTION_KEY` from `.env.local` in your hosting secret manager. Keep a private backup of both. Remove `STUDIO_PASSWORD` and `STUDIO_LOCAL_TEST` there. Restart and use a fresh authenticator code at `/studio`. Each time step is accepted once, with one step of clock drift.
 4. In **Studio → Security**, generate a new enrollment key. Add a separate account, save a private backup and verify fresh codes from both accounts. Closing before activation discards the proposal. Activation signs out other sessions and stores the replacement encrypted in the persistent database. Keep the encryption key stable across deployments. You can remove the bootstrap secret from hosting after verifying the new login.
 5. For lost-device recovery, use the backup of the active enrollment key. If unavailable, take Studio offline, back up the database, set a fresh bootstrap secret on the host, clear `studio_authenticator` and `studio_sessions` in one database transaction, then restart and enroll. The original bootstrap secret alone cannot override an existing enrollment. Test with disposable secrets and a separate database locally.
 
