@@ -1,6 +1,7 @@
 import 'server-only';
 import { createClient, type Client, type InStatement } from '@libsql/client';
 import { portfolioSchema } from './content';
+import { seed } from './seed';
 import { database, sandbox } from './database';
 
 const sourceUrl = process.env.PORTFOLIO_SOURCE_URL?.trim();
@@ -20,8 +21,17 @@ function reader() {
   }));
 }
 
+async function initialized(db: Client) {
+  const result = await db.execute(
+    "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('portfolio','media')",
+  );
+  return result.rows.length === 2;
+}
+
 export async function baseline() {
   const db = await reader();
+  if (sandbox && !(await initialized(db)))
+    return { data: portfolioSchema.parse(seed), publishedAt: null };
   const {
     rows: [row],
   } = await db.execute(
@@ -35,6 +45,7 @@ export async function baseline() {
 
 export async function baselineImage(id: string) {
   const db = await reader();
+  if (sandbox && !(await initialized(db))) return;
   const path = '/media/' + id;
   const {
     rows: [row],
