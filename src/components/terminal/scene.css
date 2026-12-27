@@ -2,8 +2,10 @@
 .terminal {
   --ease: cubic-bezier(0.24, 0.76, 0.22, 1);
   --device: desktop;
+  /* Fixed CSS pixels per rig unit. Reserve room for the horns above the perch. */
+  --dragon-scale: 54;
   --plate: url('/art/study.webp');
-  --plate-width: clamp(159.88dvh, 103vw, 196dvh);
+  --plate-width: max(min(1160px, 222dvh), clamp(159.88dvh, 103vw, 206dvh));
   --aspect: 0.6258675;
   --x: 0.2616;
   --y: 0.19355;
@@ -24,8 +26,12 @@
   width: var(--frame-w);
   height: var(--frame-h);
   position: absolute;
-  left: max(50%, calc(var(--frame-w) * 0.473));
-  top: 50%;
+  left: max(50%, calc(var(--frame-w) * 0.486));
+  top: clamp(
+    calc(var(--frame-h) * 0.343),
+    50%,
+    calc(100% - var(--frame-h) * 0.382)
+  );
   transform: translate(-50%, -50%);
   transition:
     width 0.64s var(--ease),
@@ -94,7 +100,7 @@
   border-radius: 0;
   box-shadow: none;
 }
-@media (min-aspect-ratio: 49/25) {
+@media (min-aspect-ratio: 103/50) {
   .terminal::before {
     content: '';
     position: absolute;
@@ -113,17 +119,18 @@
   }
 }
 
-/* The handheld view is a real, tappable entry. The menu opens at reading size. */
+/* A desktop browser may have a touchscreen or report no hover. Reserve the
+   larger handheld composition for tablet-shaped primary touch displays. */
 @media (max-width: 1024px),
-  (max-height: 569px),
   (aspect-ratio < 6/5),
-  (any-pointer: coarse),
-  (hover: none) {
+  (pointer: coarse) and (max-width: 1366px) and (max-aspect-ratio: 8/5) {
   .machine {
     left: 50%;
-    top: max(50%, calc(14.6dvh + var(--frame-h) * (0.5 - var(--y))));
+    --headroom: max(14.6dvh, calc(4.58px * var(--dragon-scale) + 6px));
+    top: max(50%, calc(var(--headroom) + var(--frame-h) * (0.5 - var(--y))));
   }
   .terminal {
+    --dragon-scale: 32;
     --plate: url('/art/horizontal.webp');
     --plate-width: max(100vw, 133.34dvh);
     --aspect: 0.75;
@@ -349,7 +356,8 @@
     padding-bottom: 3cqh;
   }
 }
-@media (max-aspect-ratio: 31/50) {
+@media (max-aspect-ratio: 31/50),
+  (max-width: 540px) and (orientation: portrait) {
   .terminal {
     --plate: url('/art/phone.webp');
     --aspect: 2.1666667;
@@ -405,8 +413,7 @@
     background: #fff7;
   }
 }
-@media (max-height: 540px) and (min-aspect-ratio: 1.68/1),
-  (any-pointer: coarse) and (min-aspect-ratio: 1.92/1) {
+@media (max-width: 1024px) and (max-height: 540px) and (orientation: landscape) {
   .terminal {
     --plate: url('/art/sideways.webp');
     --aspect: 0.473396;
@@ -429,6 +436,11 @@
   }
   .welcome-text strong {
     font-size: 5.6cqw;
+  }
+}
+@media (max-width: 540px), (max-width: 1024px) and (max-height: 540px) {
+  .terminal {
+    --dragon-scale: 23;
   }
 }
 @media (prefers-reduced-motion: reduce) {

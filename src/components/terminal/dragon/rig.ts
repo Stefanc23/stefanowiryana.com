@@ -1,15 +1,37 @@
 import { Bone, Quaternion, Vector3, type Group } from 'three';
-import { type Motion, unit } from './motion';
+import { heading, type Motion, unit } from './motion';
 
 const { sin, cos, PI } = Math;
 const tau = 2 * PI;
+const forward = new Vector3(sin(heading), 0, cos(heading));
+const across = new Vector3(forward.z, 0, -forward.x);
+
+// Each foot has a sequence of fixed contacts along the route. Interpolate
+// between contacts only during swing, including partial first and last steps.
+function footfall(m: Motion, offset: number) {
+  const { phase, cycles, strideLength } = m;
+  const k = Math.floor(phase - offset + 0.5);
+  const mark = (i: number) =>
+    i < 0 ? 0 : i >= cycles - 1 ? cycles : i + offset + 0.5;
+  const mid = k + offset;
+  const start = Math.max(0, mid - 0.23);
+  const end = Math.min(cycles, mid + 0.23);
+  const u = k < 0 ? 1 : k >= cycles ? 0 : unit((phase - start) / (end - start));
+  const contact = mark(k - 1) + (mark(k) - mark(k - 1)) * u * u * (3 - 2 * u);
+  return {
+    advance: (contact - phase) * strideLength,
+    lift: Math.min(0.194, strideLength * 0.2) * sin(u * PI) ** 2,
+  };
+}
 
 // Solve in the plane of each pair of joints. An elbow bends back, a knee
 // bends forward. During the stance phase each paw stays planted on the desk.
 function leg(a: Bone, b: Bone, c: Bone, front: boolean, left: boolean) {
   const bindEnd = c.getWorldPosition(new Vector3());
   const upper = b.position.clone();
-  const lower = c.position.clone();
+  const bindLower = c.position.clone();
+  const lower = bindLower.clone(),
+    orientPaw = new Quaternion();
   const l1 = upper.length(),
     l2 = lower.length();
   upper.normalize();
@@ -21,24 +43,26 @@ function leg(a: Bone, b: Bone, c: Bone, front: boolean, left: boolean) {
   const elbow = new Vector3(),
     end = new Vector3();
   const orient = new Quaternion();
-  return (m: Motion, sideways: number) => {
-    const phase = (m.phase + (front ? 0 : 0.42) + (left ? 0 : 0.5)) % 1;
-    const swing = unit((phase - 0.55) / 0.45);
-    const dx = phase < 0.55 ? 0.275 - phase : -0.275 * cos(swing * PI);
-    const step = 1.428 * dx * m.stride;
+  const track = forward
+    .clone()
+    .multiplyScalar(front ? 0.77 : -0.682)
+    .addScaledVector(across, (front ? 0.38 : 0.438) * (left ? -1 : 1));
+  track.y = left ? 0.144 : 0.154;
+  const offset = (front === left ? 0.25 : 0.75) - (front ? 0 : 0.095);
+  return (m: Motion) => {
+    const step = footfall(m, offset);
     const pawLift = front && left ? m.wave : 0;
     toe.copy(bindEnd);
     toe.x +=
-      (left ? -0.08 : 0.08) * m.active +
-      step * sideways -
+      (left ? -0.08 : 0.08) * m.active -
       pawLift * (0.37 + 0.13 * sin(11 * m.time));
+    toe.y += (!front && !left ? -0.083 * m.active : 0) + pawLift * 0.81;
+    toe.z += (front ? 0.138 : -0.12) * m.active + 0.241 * pawLift;
+    toe.lerp(track, m.profile).addScaledVector(forward, step.advance);
     toe.y +=
-      (!front && !left ? -0.083 * m.active : 0) +
-      0.148 * m.stride * sin(swing * PI) +
-      m.air * (front ? 0.337 : 0.193) +
-      pawLift * 0.81;
-    toe.z +=
-      0.534 * step + (front ? 0.138 : -0.12) * m.active + 0.241 * pawLift;
+      step.lift * (1 - m.fond) +
+      m.air * (front ? 0.276 : 0.195) +
+      m.pivot * (front ? 0.114 : 0.064);
     a.getWorldPosition(root);
     axis.subVectors(toe, root);
     const d = Math.max(
@@ -47,13 +71,15 @@ function leg(a: Bone, b: Bone, c: Bone, front: boolean, left: boolean) {
     );
     axis.normalize();
     const along = (l1 * l1 - l2 * l2 + d * d) / (2 * d);
-    bend.set(0.41, 0, 0.91).multiplyScalar(front ? -1 : 1);
+    bend.copy(forward).multiplyScalar(front ? -1 : 1);
     bend.addScaledVector(axis, -axis.dot(bend)).normalize();
     elbow
       .copy(axis)
       .multiplyScalar(along)
       .addScaledVector(bend, Math.sqrt(Math.max(0, l1 * l1 - along * along)));
     end.subVectors(toe, root).sub(elbow);
+    // Allow the lower joint to reach the planted point as the torso rocks.
+    c.position.copy(lower).multiplyScalar(end.length());
     // Parent rotations are removed to produce local bone transforms.
     a.parent!.getWorldQuaternion(orient).invert();
     a.quaternion
@@ -67,9 +93,11 @@ function leg(a: Bone, b: Bone, c: Bone, front: boolean, left: boolean) {
         axis.set(0, 0, 1),
         pawLift * (0.47 + sin(m.time * 11) * 0.38),
       )
+      .multiply(orientPaw.setFromAxisAngle(axis.set(0, 1, 0), 0.29 * m.profile))
       .premultiply(orient);
     // Blend from the artist's sitting pose to the solved pose.
     const blend = Math.max(m.active, pawLift);
+    c.position.lerp(bindLower, 1 - blend);
     orient.identity();
     a.quaternion.slerp(orient, 1 - blend);
     b.quaternion.slerp(orient, 1 - blend);
@@ -134,6 +162,8 @@ export function rigDragon(scene: Group) {
     chest = bone('Chest'),
     hips = bone('Hips');
   const rest = hips.position.clone();
+  const spine = chest.position.clone();
+  const tilt = new Quaternion();
   const sides = ['L', 'R'].map((side, i) => {
     const eye = bone('Eye' + side);
     return {
@@ -161,36 +191,48 @@ export function rigDragon(scene: Group) {
   const tail = tailCurve(Array.from({ length: 7 }, (_, i) => bone('Tail' + i)));
   return (m: Motion, yaw: number) => {
     const { time, life, air, stride, phase, fond, active, settle } = m;
-    const bob = -cos(phase * tau * 2) * stride;
+    const bob = cos(phase * tau * 2) * stride;
     const inhale = sin(time * 2.66) * life;
     const pace = sin(phase * tau) * stride;
     hips.position.copy(rest);
-    hips.position.y += 0.091 * active + 0.043 * bob - 0.054 * settle;
-    hips.rotation.set(0, 0.056 * pace, 0.043 * pace);
-    const bow = 0.293 * active + 0.088 * settle - 0.023 * inhale + 0.076 * fond;
-    chest.rotation.set(bow, 0.029 * pace, -0.113 * active - 0.029 * pace);
-    neck.rotation.set(-bow * 0.17 - 0.08 * m.nod, m.look * 0.34, m.tilt * 0.28);
-    head.rotation.set(
-      -bow * 0.66 - 0.082 * m.nod - 0.206 * fond,
-      m.look * 0.66,
-      m.tilt * 0.72,
-    );
+    hips.position.addScaledVector(forward, -0.406 * m.profile);
+    hips.position.y +=
+      0.091 * active + 0.178 * m.profile + 0.043 * bob - 0.054 * settle;
+    hips.rotation.set(0, 0.044 * pace, 0.031 * pace);
+    const bow =
+      0.293 * active +
+      0.568 * m.profile +
+      0.088 * settle -
+      0.023 * inhale +
+      0.076 * fond;
+    // Extend from the curled sitting pose, lifting the pelvis and opening
+    // the space between shoulders and hindquarters for the stride.
+    chest.position.copy(spine).addScaledVector(forward, 0.407 * m.profile);
+    chest.quaternion.setFromAxisAngle(across, bow);
+    neck.quaternion.setFromAxisAngle(across, -bow * 0.485 - 0.08 * m.nod);
+    head.rotation.set(-0.082 * m.nod - 0.206 * fond, m.look, m.tilt, 'YXZ');
+    head.quaternion.premultiply(tilt.setFromAxisAngle(across, -bow * 0.455));
     jaw.rotation.x = m.smile * 0.093;
     for (const { dir, eye, baseDepth, wing, fan, front, rear } of sides) {
       eye.scale.y = Math.max(0.018, 1 - m.blink);
       eye.position.z = baseDepth - 0.124 * m.blink;
       wing.rotation.set(
         -0.16 * m.spread,
-        dir * (0.14 * active - 0.115 * m.spread - 0.055 * inhale) - 0.482 * yaw,
-        dir * (0.261 * m.spread + 0.26 * m.flutter - 0.091 * stride),
+        dir *
+          (0.14 * active +
+            (dir === 1 ? 0.79 : 0.35) * m.profile -
+            0.115 * m.spread -
+            0.055 * inhale),
+        dir * (0.261 * m.spread + 0.26 * m.flutter - 0.068 * stride),
       );
       fan.rotation.set(
         0.167 * m.flutter,
-        dir * (0.26 * active - 0.23 * air) - 0.43 * yaw,
+        dir *
+          (0.26 * active + (dir === 1 ? 0.79 : 0.55) * m.profile - 0.23 * air),
         dir * (0.48 * m.spread + 0.34 * m.flutter + 0.037 * inhale),
       );
-      front(m, yaw < -0.47 ? -0.68 : 0.68);
-      rear(m, yaw < -0.47 ? -0.68 : 0.68);
+      front(m);
+      rear(m);
     }
     tail(m, yaw);
   };

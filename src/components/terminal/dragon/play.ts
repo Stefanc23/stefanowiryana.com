@@ -67,7 +67,9 @@ export async function play(
       'translate3d(' + (center - width / 2) + 'px,' + (y - height) + 'px,0)';
     shadow.style.fontSize = scale + 'px';
     shadow.style.height = (stage.desk ? 0.44 : 0.155) + 'em';
-    shadow.style.opacity = String(1 - p.motion.air * (stage.desk ? 1 : 0.7));
+    shadow.style.opacity = String(
+      1 - p.motion.air * (stage.desk ? 1 : 0.7) - 0.32 * p.motion.pivot,
+    );
     shadow.style.transform =
       'translate3d(' + x + 'px,' + floor + 'px,0) translate(-50%,-45%)';
     motes.style.transform =
@@ -77,12 +79,8 @@ export async function play(
       (y - 0.82 * height) +
       'px,0)';
     motes.style.fontSize = scale + 'px';
-    // Keep the buffer size fixed through the perspective change of a hop.
     const pixels = Math.round(
-      Math.min(
-        850,
-        7.3 * stage.scale * Math.min(2, Math.max(1.35, devicePixelRatio)),
-      ),
+      Math.min(850, size * Math.min(2, Math.max(1.35, devicePixelRatio))),
     );
     const along = stage.desk
       ? unit((x - stage.home) / (stage.limit - stage.home))

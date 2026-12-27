@@ -289,3 +289,40 @@ test('published text alone does not expose images, and republishing preserves th
   expect((await publicImage()).status()).toBe(404);
   await apply('publish', seed);
 });
+
+test('the résumé builder prefills editable content and generates each layout privately', async ({
+  page,
+}) => {
+  await signIn(page);
+  await page.getByRole('button', { name: 'Résumé', exact: true }).click();
+  await expect(page.getByLabel('Name on résumé')).toHaveValue(
+    seed.profile.name,
+  );
+  await page.getByRole('button', { name: /^Experience Selected/ }).click();
+  const entry = page.locator('.resume-item').first();
+  await entry.locator('summary').click();
+  await expect(entry.getByLabel('Entry description')).toHaveValue(
+    seed.career[0].summary,
+  );
+  await entry
+    .getByLabel('Entry description')
+    .fill('Tailored for the hiring team.');
+  for (const layout of ['Modern', 'Classic', 'Compact', 'Editorial']) {
+    await page.getByRole('button', { name: new RegExp(layout) }).click();
+    await page.getByRole('button', { name: 'Preview PDF' }).click();
+    const download = page.waitForEvent('download');
+    await page.getByRole('dialog').getByText('Download PDF').click();
+    const pdf = await readPdf(await readFile(await (await download).path()));
+    expect(pdf.map((p) => p.text).join(' ')).toContain(
+      'Tailored for the hiring team.',
+    );
+    await page.getByRole('button', { name: 'Close dialog' }).click();
+  }
+  expect(await (await page.request.get('/career')).text()).not.toContain(
+    'Tailored for the hiring team.',
+  );
+  await entry.getByRole('button', { name: 'Use portfolio copy' }).click();
+  await expect(entry.getByLabel('Entry description')).toHaveValue(
+    seed.career[0].summary,
+  );
+});

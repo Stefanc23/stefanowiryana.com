@@ -18,6 +18,7 @@ const vertexShader = `
   #include <skinning_pars_vertex>
   attribute vec4 pigment;
   varying vec4 paint;
+  varying float coverage;
   varying vec2 tex;
   varying vec3 facing;
   varying vec3 original;
@@ -34,6 +35,7 @@ const vertexShader = `
     point=p.xyz;
     tex=uv;
     paint=pigment;
+    coverage=abs(normal.z);
     gl_Position=projectionMatrix*p;
   }
 `;
@@ -41,6 +43,8 @@ const vertexShader = `
 // The original portrait is projected once in the bind pose in Blender.
 // Occluded vertices use a second material underneath the painted surface.
 const fragmentShader = `
+  varying float coverage;
+  uniform float profile;
   varying vec4 paint;
   varying vec2 tex;
   varying vec3 facing;
@@ -78,7 +82,15 @@ const fragmentShader = `
     under+=key*edge*(.048+.32*light);
     float sheen=pow(max(0.,dot(n,normalize(vec3(-.38,.57,1.)))),21.);
     under+=key*sheen*.122;
-    vec3 surface=mix(under,pic,paint.a);
+    // Let the scales continue over the flanks as the painted front turns
+    // away. Sample the plate detail from the center of the near foreleg.
+    vec2 wrap=abs(fract(vec2(original.x+original.z,original.y)*2.1)*2.-1.);
+    vec3 detail=texture2D(portrait,(vec2(602.,614.)+wrap*vec2(38.,56.))/1254.).rgb;
+    float hide=1.-smoothstep(.19,.28,tint.r);
+    float flank=profile*hide*(1.-smoothstep(1.24,1.68,original.y));
+    under*=mix(vec3(1.),clamp(detail*5.2,vec3(.48),vec3(1.85)),hide*.82);
+    float visible=paint.a*mix(1.,smoothstep(.03,.62,coverage)*.8,flank);
+    vec3 surface=mix(under,pic,visible);
     // Warm overhead pool by the books. The edge of the keyboard receives
     // soft cool fill from the monitor and the brightest remaining window.
     vec3 bounce=mix(vec3(.764,.824,.905),vec3(.979,.931,.907),lamp);
@@ -125,6 +137,7 @@ export async function makeDragon(
   camera.position.z = 8;
   const uniforms = {
     portrait: { value: portrait },
+    profile: { value: 0 },
     glow: { value: 0 },
     warmth: { value: 0 },
     lamp: { value: 1 },
@@ -172,6 +185,7 @@ export async function makeDragon(
         : 0.48;
       uniforms.sun.value = state.desk ? 1 - 2 * along : -0.82;
       uniforms.glow.value = state.life;
+      uniforms.profile.value = state.profile;
       uniforms.warmth.value = state.fond;
       uniforms.clock.value = state.time;
       uniforms.lift.value = state.air;

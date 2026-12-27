@@ -39,6 +39,15 @@ const seo = z.object({
 
 export type SeoOverrides = z.infer<typeof seo>;
 
+const resumeCopy = z
+  .object({
+    title: optionalText(256).optional(),
+    description: optionalText(3000).optional(),
+    body: optionalText(2000).optional(),
+    bullets: z.array(text(420)).max(12).optional(),
+  })
+  .optional();
+
 const role = z.object({
   role: text(),
   company: text(),
@@ -47,6 +56,7 @@ const role = z.object({
   type: optionalText(60),
   summary: text(1600),
   highlights: z.array(text(420)).max(12),
+  resumeCopy,
   inResume: z.boolean(),
 });
 
@@ -65,6 +75,7 @@ const project = z.object({
   linkLabel: optionalText(40),
   visual: z.enum(visuals),
   image,
+  resumeCopy,
   inResume: z.boolean(),
   seo: seo.optional(),
 });
@@ -82,14 +93,16 @@ const template = z
       /^[\w-][\w .-]*\.pdf$/i,
       'Enter a simple filename ending in .pdf',
     ),
-    style: z.enum(['modern', 'classic']),
+    style: z.enum(['modern', 'classic', 'compact', 'editorial']),
     color: z.string().regex(/^#[0-9a-f]{6}$/i),
     paper: z.enum(['A4', 'LETTER']),
     size: z.number().min(9).max(13),
     showContact: z.boolean(),
     name: optionalText(),
     headline: optionalText(),
-    summary: optionalText(1600),
+    summary: optionalText(2600),
+    skills: optionalText(3000).optional(),
+    interests: optionalText(3000).optional(),
     sections: z.array(section).min(1).max(18),
   })
   .refine((t) => t.sections.some((s) => s.visible), {

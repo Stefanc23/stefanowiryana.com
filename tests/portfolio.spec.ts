@@ -44,6 +44,35 @@ async function openScene(page: Page) {
   await expect(simpleView(page)).toBeVisible();
 }
 
+test.describe('wide browser with touch and no hover', () => {
+  test.use({ hasTouch: true, viewport: { width: 1568, height: 636 } });
+  test('uses the desk and switches to the handheld scene at tablet size', async ({
+    page,
+  }) => {
+    await openScene(page);
+    const device = () =>
+      main(page).evaluate((el) =>
+        getComputedStyle(el).getPropertyValue('--device').trim(),
+      );
+    for (const [width, height] of [
+      [1568, 636],
+      [1280, 520],
+      [1440, 900],
+    ]) {
+      await page.setViewportSize({ width, height });
+      await expect.poll(device).toBe('desktop');
+      await expect(menu(page)).toBeVisible();
+      await expect(welcome(page)).toBeHidden();
+    }
+    await page.setViewportSize({ width: 1194, height: 834 });
+    await expect.poll(device).toBe('horizontal');
+    await expect(welcome(page)).toBeVisible();
+    await page.setViewportSize({ width: 1568, height: 636 });
+    await expect.poll(device).toBe('desktop');
+    await expect(menu(page)).toBeVisible();
+  });
+});
+
 async function expectFullScreenMenu(page: Page) {
   await expect(menu(page)).toBeVisible();
   await expect(welcome(page)).toBeHidden();

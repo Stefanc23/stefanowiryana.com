@@ -34,25 +34,34 @@ function blocks(section: ResumeSection, data: Portfolio): Block[] {
       return [{ body: resume.summary || profile.bio }];
     case 'skills':
     case 'interests':
-      return [{ body: profile[section.source].join('   ·   ') }];
+      return [
+        {
+          body:
+            resume[section.source] ?? profile[section.source].join('   ·   '),
+        },
+      ];
     case 'career':
       return career
         .filter((role) => role.inResume)
         .map((role) => ({
-          title: role.role + '  /  ' + role.company,
-          description: [role.period, role.location, role.type]
-            .filter(Boolean)
-            .join('    ·    '),
-          body: role.summary,
-          bullets: role.highlights,
+          title: role.resumeCopy?.title ?? role.role + '  /  ' + role.company,
+          description:
+            role.resumeCopy?.description ??
+            [role.period, role.location, role.type]
+              .filter(Boolean)
+              .join('    ·    '),
+          body: role.resumeCopy?.body ?? role.summary,
+          bullets: role.resumeCopy?.bullets ?? role.highlights,
         }));
     case 'projects':
       return projects
         .filter((project) => project.inResume)
         .map((project) => ({
-          title: project.title + '  /  ' + project.year,
-          description: project.stack.join('   ·   '),
-          body: project.summary,
+          title:
+            project.resumeCopy?.title ?? project.title + '  /  ' + project.year,
+          description:
+            project.resumeCopy?.description ?? project.stack.join('   ·   '),
+          body: project.resumeCopy?.body ?? project.summary,
           link: project.link,
         }));
     case 'custom':
@@ -67,8 +76,10 @@ export async function renderPdf(data: Portfolio) {
   const name = resume.name || profile.name;
   const heading = resume.headline || profile.role;
   const classic = resume.style === 'classic';
+  const compact = resume.style === 'compact';
+  const editorial = resume.style === 'editorial';
   const accent = resume.color;
-  const margin = classic ? 48 : 42;
+  const margin = compact ? 32 : classic ? 48 : 42;
   const size = resume.size;
   const doc = new PDFDocument({
     size: resume.paper,
@@ -85,10 +96,10 @@ export async function renderPdf(data: Portfolio) {
   });
   doc.registerFont('body', regular);
   doc.registerFont('bold', bold);
-  doc.registerFont('display', classic ? serif : bold);
+  doc.registerFont('display', classic || editorial ? serif : bold);
 
   const width = doc.page.width - 2 * margin;
-  const bodyGap = size * 0.18;
+  const bodyGap = size * (compact ? 0.04 : 0.18);
   const style = (font: string, pt: number, color: string) =>
     doc.font(font).fontSize(pt).fillColor(color);
   const gap = (amount: number) => {
@@ -101,11 +112,18 @@ export async function renderPdf(data: Portfolio) {
   const rule = (y: number, color: string, thickness: number) =>
     doc.rect(margin, y, width, thickness).fill(color);
   const headingAlignment = classic ? 'center' : 'left';
-  if (!classic) {
+  if (editorial) {
+    doc.on('pageAdded', () => doc.rect(0, 0, 9, doc.page.height).fill(accent));
+    doc.rect(0, 0, 9, doc.page.height).fill(accent);
+  } else if (!classic && !compact) {
     doc.rect(margin, margin, 41, 4).fill(accent);
     gap(10);
   }
-  style('display', classic ? 27 : 28, ink).text(name, margin, doc.y, {
+  style(
+    'display',
+    compact ? 21 : editorial ? 31 : classic ? 27 : 28,
+    editorial ? accent : ink,
+  ).text(name, margin, doc.y, {
     width,
     align: headingAlignment,
   });
@@ -157,7 +175,7 @@ export async function renderPdf(data: Portfolio) {
     }
   }
   gap(doc.currentLineHeight() + 5);
-  if (classic) rule(doc.y + 4, accent, 1);
+  if (classic || compact) rule(doc.y + 4, accent, 1);
 
   function blockHeight(block: Block) {
     let h = 0;
@@ -184,27 +202,30 @@ export async function renderPdf(data: Portfolio) {
 
   for (const section of resume.sections) {
     if (!section.visible) continue;
-    const items = blocks(section, data).filter((item) => item.body.trim());
+    const items = blocks(section, data).filter(
+      (item) => item.body.trim() || item.title || item.bullets?.length,
+    );
     if (!items.length) continue;
-    const title = classic ? section.title : section.title.toUpperCase();
-    const fontSize = classic ? size + 3 : size + 0.4;
-    const tracking = classic ? 0 : 1.1;
+    const title =
+      classic || editorial ? section.title : section.title.toUpperCase();
+    const fontSize = editorial ? size + 4 : classic ? size + 3 : size + 0.4;
+    const tracking = classic || editorial ? 0 : 1.1;
     const headerHeight = style('display', fontSize, accent).heightOfString(
       title,
       { width, characterSpacing: tracking },
     );
     reserve(25 + headerHeight + Math.min(blockHeight(items[0]), 230));
-    if (doc.y !== margin) gap(12);
+    if (doc.y !== margin) gap(compact ? 8 : 12);
     style('display', fontSize, accent).text(title, margin, doc.y, {
       width,
       characterSpacing: tracking,
     });
-    if (!classic) rule(doc.y + 2, '#ccd2d5', 0.65);
-    gap(classic ? 5 : 9);
+    if (resume.style === 'modern') rule(doc.y + 2, '#ccd2d5', 0.65);
+    gap(compact ? 2 : classic || editorial ? 5 : 9);
     for (const [index, block] of items.entries()) {
       if (index > 0) {
         reserve(10 + Math.min(blockHeight(block), 300));
-        if (doc.y !== margin) gap(9);
+        if (doc.y !== margin) gap(compact ? 5 : 9);
       }
       if (block.title) {
         style('bold', size + 1, ink).text(block.title, margin, doc.y, {

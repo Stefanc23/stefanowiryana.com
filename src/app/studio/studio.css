@@ -768,3 +768,38 @@ html:has(.editor-dialog[open]) {
     display: none;
   }
 }
+.paper.editorial {
+  border-left: 4px solid currentColor;
+}
+.paper.editorial strong {
+  font-family: Georgia, serif;
+}
+.paper.compact {
+  gap: 3px;
+}
+.paper.compact strong {
+  font-size: 13px;
+}
+.resume-entries {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.resume-entries p {
+  color: #aeb8c1;
+  font-size: 14px;
+}
+.resume-item {
+  border-top: 1px solid #ffffff24;
+  padding-top: 14px;
+  overflow-wrap: anywhere;
+}
+.resume-item summary {
+  cursor: pointer;
+  color: var(--active);
+  font-size: 14px;
+  padding: 10px 0;
+}
+.resume-item .edit-fields {
+  padding: 10px 0;
+}
