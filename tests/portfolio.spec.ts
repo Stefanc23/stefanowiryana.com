@@ -403,9 +403,7 @@ function renderedImage(canvas: Locator) {
     .then((image) => createHash('sha256').update(image).digest('hex'));
 }
 
-test('the deep-linked project model renders manual rotation with reduced motion', async ({
-  page,
-}) => {
+async function retainModelFrames(page: Page) {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.addInitScript(() => {
     const getContext = HTMLCanvasElement.prototype.getContext;
@@ -422,6 +420,47 @@ test('the deep-linked project model renders manual rotation with reduced motion'
       },
     });
   });
+}
+
+test('each featured model has a reversible action distinct from drag rotation', async ({
+  page,
+}) => {
+  test.setTimeout(90000);
+  await retainModelFrames(page);
+  const labels = [
+    'Show study',
+    'Scan print',
+    'Extend tray',
+    'Run workflow',
+    'Build heart',
+  ];
+  expect(seed.projects).toHaveLength(labels.length);
+  for (const [i, entry] of seed.projects.entries()) {
+    await page.goto('/projects/' + entry.slug);
+    const button = rotate(page);
+    await expect(button).toBeEnabled({ timeout: 15000 });
+    const action = page.locator('.model-action');
+    await expect(action).toHaveText(labels[i]);
+    const canvas = button.locator('canvas');
+    const resting = await renderedImage(canvas);
+    await button.click();
+    await expect(action).not.toHaveText(labels[i]);
+    await expect.poll(() => renderedImage(canvas)).not.toBe(resting);
+    await action.press('Enter');
+    await expect.poll(() => renderedImage(canvas)).toBe(resting);
+    await button.dragTo(button, {
+      sourcePosition: { x: 30, y: 60 },
+      targetPosition: { x: 95, y: 60 },
+    });
+    await expect(action).toHaveText(labels[i]);
+    await expect.poll(() => renderedImage(canvas)).not.toBe(resting);
+  }
+});
+
+test('the deep-linked project model renders manual rotation with reduced motion', async ({
+  page,
+}) => {
+  await retainModelFrames(page);
   await page.goto(projectPath);
   await expect(
     page.getByRole('heading', { name: project.title, level: 1 }),

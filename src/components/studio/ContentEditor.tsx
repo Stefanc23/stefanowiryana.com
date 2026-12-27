@@ -324,7 +324,11 @@ const visualNames = {
   terminal: 'Workstation',
   network: 'Network',
   key: 'Key',
-  server: 'Server rack',
+  server: 'Server stack',
+  'zero-trust': 'Zero trust · identity shield',
+  rack: 'Homelab · rack cabinet',
+  automation: 'Automation · gear train',
+  bricks: 'Side projects · brick box',
   chip: 'Processor',
   shield: 'Shield',
 };

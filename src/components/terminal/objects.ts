@@ -1,111 +1,20 @@
 import {
-  Box3,
-  BoxGeometry,
-  BufferGeometry,
-  CylinderGeometry,
   EdgesGeometry,
   ExtrudeGeometry,
-  Group,
   IcosahedronGeometry,
-  Mesh,
   MeshBasicMaterial,
-  MeshStandardMaterial,
   PlaneGeometry,
   Shape,
   SphereGeometry,
   SRGBColorSpace,
   TextureLoader,
-  TorusGeometry,
-  Vector3,
   type Material,
 } from 'three';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Project } from '@/lib/content';
-
-type XYZ = [x: number, y: number, z: number];
+import { Parts, type XYZ } from './model-parts';
+import { cabinet, gearTrain, brickBox, identityBadge } from './project-models';
 export type Visual = Project['visual'];
 const tau = Math.PI * 2;
-const up = new Vector3(0, 1, 0);
-
-function metal(color: number, metalness: number, roughness: number) {
-  return new MeshStandardMaterial({ color, metalness, roughness });
-}
-
-// Build each object in local space and batch by surface. A keycap, screw
-// or pin can have its own transform without costing an extra draw call.
-class Parts {
-  dark = metal(0x191c22, 0.62, 0.39);
-  graphite = metal(0x343740, 0.78, 0.3);
-  inset = metal(0x060911, 0.42, 0.5);
-  steel = metal(0x9299a0, 0.83, 0.33);
-  copper = metal(0xe47b45, 0.89, 0.25);
-  gold = metal(0xffb177, 0.83, 0.24);
-  light = new MeshStandardMaterial({
-    color: 0xff9464,
-    emissive: 0xff4c08,
-    emissiveIntensity: 2.9,
-  });
-  readonly root = new Group();
-  add(
-    geometry: BufferGeometry,
-    surface: Material,
-    at: XYZ = [0, 0, 0],
-    rotation: XYZ = [0, 0, 0],
-  ) {
-    const mesh = new Mesh(geometry, surface);
-    mesh.position.set(...at);
-    mesh.rotation.set(...rotation);
-    this.root.add(mesh);
-    return mesh;
-  }
-  box(size: XYZ, at: XYZ, mat: Material, r = 0, rotation?: XYZ) {
-    const geo = r
-      ? new RoundedBoxGeometry(...size, r < 0.04 ? 1 : 3, r)
-      : new BoxGeometry(...size);
-    return this.add(geo, mat, at, rotation);
-  }
-  ring(radius: number, wire: number, at: XYZ, mat: Material, rotation?: XYZ) {
-    return this.add(new TorusGeometry(radius, wire, 10, 72), mat, at, rotation);
-  }
-  pin(at: XYZ, radius: number, mat: Material) {
-    this.add(new SphereGeometry(radius, 16, 12), mat, at);
-  }
-  rod(a: XYZ, b: XYZ, radius: number, mat: Material) {
-    const start = new Vector3(...a),
-      end = new Vector3(...b);
-    const length = end.distanceTo(start);
-    const mesh = this.add(
-      new CylinderGeometry(radius, radius, length, 10),
-      mat,
-    );
-    mesh.position.lerpVectors(start, end, 0.5);
-    mesh.quaternion.setFromUnitVectors(up, end.sub(start).normalize());
-  }
-  batch() {
-    const group = new Group();
-    const surfaces = new Map<Material, BufferGeometry[]>();
-    this.root.traverse((object) => {
-      if (!(object instanceof Mesh)) return;
-      object.updateMatrix();
-      const geometry = object.geometry.index
-        ? object.geometry.toNonIndexed()
-        : object.geometry;
-      geometry.applyMatrix4(object.matrix);
-      const surface = object.material as Material;
-      const parts = surfaces.get(surface) ?? [];
-      parts.push(geometry);
-      surfaces.set(surface, parts);
-    });
-    for (const [surface, parts] of surfaces) {
-      group.add(new Mesh(mergeGeometries(parts), surface));
-      for (const part of parts) part.dispose();
-    }
-    const center = new Box3().setFromObject(group).getCenter(new Vector3());
-    for (const mesh of group.children) mesh.position.sub(center);
-    return group;
-  }
-}
 
 function workstation(p: Parts, refresh: () => void) {
   const z = -0.38;
@@ -164,6 +73,36 @@ function workstation(p: Parts, refresh: () => void) {
   );
   mouse.scale.set(0.142, 0.113, 0.247);
   p.box([0.025, 0.024, 0.099], [0.994, -0.734, 0.488], p.copper, 0.011);
+  const desktop = new Parts();
+  const study = new TextureLoader().load('/art/study.webp', refresh);
+  study.colorSpace = SRGBColorSpace;
+  desktop.add(
+    new PlaneGeometry(2.51, 1.384),
+    new MeshBasicMaterial({ map: study, toneMapped: false }),
+  );
+  // Match the small monitor cutout in the study texture.
+  desktop.add(
+    new PlaneGeometry(1.199, 0.575),
+    new MeshBasicMaterial({ map, toneMapped: false }),
+    [0, 0.137, 0.004],
+  );
+  const brand = new TextureLoader().load(
+    document.querySelector<HTMLImageElement>('.brand img')?.currentSrc ||
+      '/logo.png',
+    refresh,
+  );
+  brand.colorSpace = SRGBColorSpace;
+  desktop.add(
+    new PlaneGeometry(0.346, 0.346),
+    new MeshBasicMaterial({ map: brand, transparent: true, toneMapped: false }),
+    [-0.255, 0.137, 0.008],
+  );
+  const display = p.mount(desktop, [0, 0.403, z + 0.106]);
+  return (t: number) => {
+    display.visible = t > 0;
+    display.scale.y = t;
+    screen.color.setHex(0xffddbb).multiplyScalar(1 - 0.86 * t);
+  };
 }
 
 function network(p: Parts) {
@@ -312,7 +251,7 @@ function rack(p: Parts) {
     );
 }
 
-function shield(p: Parts) {
+function shield(p: Parts, biometric = false) {
   const path = new Shape();
   path.moveTo(0, 1.39);
   path.bezierCurveTo(0.438, 1.18, 0.741, 1.088, 1.119, 1.03);
@@ -351,6 +290,7 @@ function shield(p: Parts) {
   ]) {
     p.pin([x, y, 0.191], 0.036, p.gold);
   }
+  if (biometric) return identityBadge(p);
   for (const side of [-1, 1]) {
     const z = side > 0 ? 0.25 : -0.19;
     p.ring(0.55, 0.028, [0, 0.058, z], p.copper);
@@ -401,9 +341,17 @@ const designs = {
   server: rack,
   chip: processor,
   key,
-  shield,
+  shield: (p: Parts) => shield(p),
+  'zero-trust': (p: Parts) => shield(p, true),
+  rack: cabinet,
+  automation: gearTrain,
+  bricks: brickBox,
 };
 const poses: Record<Visual, XYZ> = {
+  'zero-trust': [0.12, -0.32, -0.04],
+  rack: [0.28, -0.48, 0],
+  automation: [0.29, -0.4, -0.08],
+  bricks: [0.52, -0.47, 0],
   terminal: [0.31, -0.43, 0],
   network: [0.27, 0.26, 0],
   server: [0.37, -0.52, 0],
@@ -414,9 +362,9 @@ const poses: Record<Visual, XYZ> = {
 
 export function createModel(visual: Visual, refresh: () => void) {
   const parts = new Parts();
-  designs[visual](parts, refresh);
+  const activate = designs[visual](parts, refresh);
   const object = parts.batch();
   const pose = poses[visual];
   object.rotation.z = pose[2];
-  return { object, pose };
+  return { object, pose, activate: activate || undefined };
 }

@@ -15,6 +15,10 @@ const image = z.union([
 
 export const visuals = [
   'terminal',
+  'zero-trust',
+  'rack',
+  'automation',
+  'bricks',
   'network',
   'shield',
   'chip',

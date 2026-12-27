@@ -15,7 +15,13 @@ The finished room and handheld compositions use the built-in Imagegen tool. The 
 | `public/art/stefano.webp` | Existing profile photo from the previous site |
 | `public/logo.png` | Original unmodified signature |
 | `public/art/silk.webp` | Frame rendered from the site's ribbon shader |
-| `public/art/models/*.webp` | Stills from the six project models |
+| `public/art/models/*.webp` | WebGL renders for thumbnails, social cards and static views |
+
+## Project illustrations
+
+The [model library](../src/components/terminal/objects.ts) builds geometry in Three.js. [Parts](../src/components/terminal/model-parts.ts) batches surfaces by material and gives moving assemblies their own local coordinates. The [viewer](../src/components/terminal/object-viewer.ts) controls the camera, rotation and reversible actions. The identity shield, rack, gear train and brick box are defined in [project-models.ts](../src/components/terminal/project-models.ts).
+
+In Studio, clear the uploaded cover to display a project's selected model. Visitors can drag or press the arrow keys to rotate, click the model or its action button to interact, and press Home to reset. Reduced motion and paused scenes show the resulting pose immediately. When changing geometry, refresh the matching WebP from the resting canvas with motion paused.
 
 ## Emberwing
 

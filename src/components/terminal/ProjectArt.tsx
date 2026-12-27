@@ -1,9 +1,17 @@
-import { Rotate3D } from 'lucide-react';
-import { useContext, useEffect, useRef, useState } from 'react';
+import { Rotate3D, MousePointerClick } from 'lucide-react';
+import { useContext, useEffect, useId, useRef, useState } from 'react';
 import { discardWebGLContext, Graphics } from './scene-mode';
 import type { Visual } from './objects';
 
 type Viewer = ReturnType<typeof import('./object-viewer').createViewer>;
+
+const actions: Partial<Record<Visual, [string, string]>> = {
+  terminal: ['Show study', 'Show wallpaper'],
+  'zero-trust': ['Scan print', 'Reset scan'],
+  rack: ['Extend tray', 'Retract tray'],
+  automation: ['Run workflow', 'Rewind gears'],
+  bricks: ['Build heart', 'Pack bricks'],
+};
 
 export function ProjectArt({
   visual,
@@ -44,10 +52,17 @@ function InteractiveArt({
   paused: boolean;
   failed: () => void;
 }) {
+  const hint = useId();
+  const [active, setActive] = useState(false);
+  const action = actions[visual]?.[active ? 1 : 0];
   const [ready, setReady] = useState(false);
   const canvas = useRef<HTMLCanvasElement>(null);
   const control = useRef<Viewer>(undefined);
   const pause = useRef(paused);
+  function activate(keyboard: boolean) {
+    const value = control.current?.tap(keyboard);
+    if (value !== undefined) setActive(value);
+  }
   useEffect(() => {
     pause.current = paused;
     control.current?.pause(paused);
@@ -112,7 +127,12 @@ function InteractiveArt({
         disabled={!ready}
         data-model={visual}
         aria-label="Rotate 3D illustration"
-        title="Drag, click or use the arrow keys to rotate"
+        title={
+          action
+            ? action + ' · Drag or use arrow keys to rotate'
+            : 'Drag, click or use the arrow keys to rotate'
+        }
+        aria-describedby={ready ? hint : undefined}
         onPointerDown={(e) => {
           if (!e.isPrimary || e.button !== 0) return;
           e.currentTarget.setPointerCapture(e.pointerId);
@@ -122,7 +142,7 @@ function InteractiveArt({
           control.current?.move(e.pointerId, e.clientX, e.clientY)
         }
         onLostPointerCapture={() => control.current?.stop()}
-        onClick={(e) => control.current?.tap(e.detail === 0)}
+        onClick={(e) => activate(e.detail === 0)}
         onKeyDown={(e) => {
           if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
             e.preventDefault();
@@ -133,6 +153,7 @@ function InteractiveArt({
           if (e.key === 'Home') {
             e.preventDefault();
             control.current?.reset();
+            setActive(false);
           }
         }}
       >
@@ -149,9 +170,20 @@ function InteractiveArt({
         />
       </button>
       {ready && (
-        <figcaption>
-          <Rotate3D />
-          Drag to rotate
+        <figcaption id={hint}>
+          {action && (
+            <button
+              type="button"
+              className="model-action"
+              onClick={() => activate(true)}
+            >
+              <MousePointerClick aria-hidden />
+              {action}
+            </button>
+          )}
+          <span>
+            <Rotate3D aria-hidden /> Drag to rotate
+          </span>
         </figcaption>
       )}
     </>

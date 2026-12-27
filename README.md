@@ -20,7 +20,7 @@ The V1 and V2 implementations remain available on the `origin/v1` and `origin/v2
 
 ## Local setup
 
-Install Node.js 22.13 or later, then run these commands from the repository root.
+Install Node.js 24.x, then run these commands from the repository root.
 
 ```bash
 cp -n .env.example .env.local

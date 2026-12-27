@@ -38,6 +38,9 @@ export function createViewer(
   let reflections: WebGLRenderTarget | undefined;
   let size: ResizeObserver | undefined;
   let viewport: IntersectionObserver | undefined;
+  let activate: ((value: number) => void) | undefined;
+  let progress = 0,
+    target = 0;
   let pose: ReturnType<typeof createModel>['pose'];
   let frame = 0;
   let last = 0;
@@ -55,12 +58,13 @@ export function createViewer(
     frame = 0;
     if (disposed || document.hidden || !visible) return;
     const moving = !paused && !motion.matches;
+    const animating = progress !== target;
     const turning = Math.abs(destination - yaw) > 0.0002;
-    if (!dirty && !moving && !turning) return;
+    if (!dirty && !moving && !turning && !animating) return;
     if (
       dirty ||
       !last ||
-      now - last >= 1000 / (turning || drag ? 60 : 23) - 1
+      now - last >= 1000 / (turning || animating || drag ? 60 : 23) - 1
     ) {
       const dt = last ? Math.min(0.12, (now - last) / 1000) : 0.02;
       if (moving) time += dt;
@@ -81,6 +85,21 @@ export function createViewer(
           onFailure();
           return;
         }
+        if (activate && (animating || !rendered)) {
+          const duration =
+            visual === 'automation' || visual === 'bricks'
+              ? 1.45
+              : visual === 'zero-trust'
+                ? 1.08
+                : 0.73;
+          const distance = moving
+            ? Math.min(dt / duration, Math.abs(target - progress))
+            : 1;
+          if (animating) progress += Math.sign(target - progress) * distance;
+          if (!moving || Math.abs(progress - target) < 0.0001)
+            progress = target;
+          activate(progress * progress * (3 - 2 * progress));
+        }
         renderer.render(scene, camera);
       } catch {
         onFailure();
@@ -93,7 +112,7 @@ export function createViewer(
       last = now;
       dirty = false;
     }
-    if (moving || turning) wake();
+    if (moving || turning || progress !== target) wake();
   }
 
   function wake() {
@@ -160,8 +179,13 @@ export function createViewer(
     camera.position.z = 7;
     const model = createModel(visual, refresh);
     pose = model.pose;
+    activate = model.activate;
     const scale = {
       terminal: 1.05,
+      'zero-trust': 1.05,
+      automation: 0.98,
+      rack: 0.88,
+      bricks: 0.93,
       chip: 1,
       server: 0.98,
       network: 1.08,
@@ -204,6 +228,8 @@ export function createViewer(
     },
     step,
     reset() {
+      progress = target = 0;
+      activate?.(0);
       destination = 0;
       refresh();
     },
@@ -214,7 +240,7 @@ export function createViewer(
     },
     move(pointerId: number, x: number, y: number) {
       if (drag?.id !== pointerId) return;
-      if (Math.abs(x - drag.x) > 3) dragged = true;
+      if (Math.hypot(x - drag.x, y - drag.y) > 4) dragged = true;
       yaw = destination =
         drag.initial + ((x - drag.x) * 5.6) / canvas.clientWidth;
       tilt = Math.max(-0.52, Math.min(0.52, (y - drag.y) * 0.008));
@@ -225,8 +251,17 @@ export function createViewer(
       refresh();
     },
     tap(keyboard: boolean) {
-      if (keyboard || !dragged) step(Math.PI / 4);
+      const selected = keyboard || !dragged;
       dragged = false;
+      if (selected) {
+        if (activate) {
+          target = 1 - target;
+          // Bring the mechanism back into view even if the visitor turned it around.
+          destination = Math.round(yaw / (Math.PI * 2)) * Math.PI * 2;
+          refresh();
+          return !!target;
+        } else step(Math.PI / 4);
+      }
     },
     dispose,
   };
