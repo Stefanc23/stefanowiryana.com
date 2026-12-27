@@ -1,5 +1,6 @@
 'use client';
 
+import { preload } from 'react-dom';
 import {
   ArrowDown,
   ArrowLeft,
@@ -32,6 +33,8 @@ import { locate, panels } from '@/lib/routes';
 import { LocalTime, useRoomSound } from './controls';
 import { Contacts, previewPath, ScreenLink } from './links';
 import { ReadingPanel } from './ReadingPanel';
+import { SectionPager } from './SectionPager';
+import { portraitSource } from './portrait';
 import { Study } from './Study';
 import { Emberwing } from './Emberwing';
 import { Silk } from './Silk';
@@ -79,6 +82,10 @@ function Menu({
   content: ScreenContent;
   preview: boolean;
 }) {
+  const warmPortrait = () => {
+    if (!preview && content.profile.photo)
+      preload(portraitSource(content.profile.photo), { as: 'image' });
+  };
   return (
     <nav aria-label="Main menu" className="menu">
       {shortcuts.map((item) => {
@@ -103,7 +110,12 @@ function Menu({
             {inner}
           </a>
         ) : (
-          <ScreenLink key={item} href={'/' + item}>
+          <ScreenLink
+            key={item}
+            href={'/' + item}
+            onPointerEnter={item === 'profile' ? warmPortrait : undefined}
+            onFocus={item === 'profile' ? warmPortrait : undefined}
+          >
             {inner}
           </ScreenLink>
         );
@@ -129,7 +141,44 @@ function Home({
         >
           {profile.displayName}
         </h1>
-        <p>{profile.role}</p>
+        <p>
+          {profile.role === 'Security Solution Engineer' ? (
+            <>
+              <span
+                className="role-reveal"
+                onPointerMove={({
+                  currentTarget,
+                  clientX,
+                  clientY,
+                  pointerType,
+                }) => {
+                  if (pointerType === 'touch') return;
+                  const rect = currentTarget.getBoundingClientRect();
+                  currentTarget.style.setProperty(
+                    '--reveal-x',
+                    clientX - rect.left + 'px',
+                  );
+                  currentTarget.style.setProperty(
+                    '--reveal-y',
+                    clientY - rect.top + 'px',
+                  );
+                  currentTarget.dataset.revealing = 'true';
+                }}
+                onPointerLeave={({ currentTarget }) =>
+                  delete currentTarget.dataset.revealing
+                }
+              >
+                <span className="role-prefix">Security Solution</span>
+                <span aria-hidden="true" className="role-alternate">
+                  AI Prompt
+                </span>
+              </span>{' '}
+              Engineer
+            </>
+          ) : (
+            profile.role
+          )}
+        </p>
         <Menu content={content} preview={preview} />
       </div>
     </section>
@@ -177,6 +226,31 @@ export function Terminal({ content }: { content: ScreenContent }) {
   const sound = useRoomSound();
   const play = sound.play;
   const screen = useRef<HTMLDivElement>(null);
+  const swipe = useRef<{ x: number; y: number } | null>(null);
+  const portrait = useRef<HTMLImageElement | null>(null);
+  const photo = portraitSource(content.profile.photo);
+  useEffect(() => {
+    if (!photo || preview) return;
+    // Defer the decode until the room can paint. Keep it warm across panel remounts.
+    function warm() {
+      const image = new window.Image();
+      image.fetchPriority = 'low';
+      image.src = photo;
+      portrait.current = image;
+      void image.decode().catch(() => {
+        if (portrait.current === image) portrait.current = null;
+      });
+    }
+    const idle = typeof requestIdleCallback === 'function';
+    const id = idle
+      ? requestIdleCallback(warm, { timeout: 1200 })
+      : window.setTimeout(warm, 400);
+    return () => {
+      if (idle) cancelIdleCallback(id);
+      else window.clearTimeout(id);
+      portrait.current = null;
+    };
+  }, [photo, preview]);
   const previous = useRef(pathname);
   const previousProject = useRef('');
   const expandedBefore = useRef(false);
@@ -307,7 +381,67 @@ export function Terminal({ content }: { content: ScreenContent }) {
           {!view.simple && (
             <Emberwing focused={Boolean(panel) || expanded} paused={paused} />
           )}
-          <div className="screen" ref={screen}>
+          <div
+            className="screen"
+            ref={screen}
+            onTouchStart={(event) => {
+              swipe.current = null;
+              if (event.touches.length !== 1 || (panel ? !project : !expanded))
+                return;
+              const target = event.target as Element;
+              if (
+                !target.closest('.home-view, .reader') ||
+                target.closest('button, input, canvas, .case-art')
+              )
+                return;
+              if (
+                getComputedStyle(event.currentTarget)
+                  .getPropertyValue('--device')
+                  .trim() === 'desktop'
+              )
+                return;
+              const touch = event.touches[0];
+              swipe.current = { x: touch.clientX, y: touch.clientY };
+            }}
+            onTouchCancel={() => {
+              swipe.current = null;
+            }}
+            onTouchEnd={(event) => {
+              const from = swipe.current;
+              swipe.current = null;
+              if (!from || event.touches.length) return;
+              const touch = event.changedTouches[0];
+              const x = touch.clientX - from.x,
+                y = touch.clientY - from.y;
+              const root = event.currentTarget;
+              const horizontal = Math.abs(x) > Math.max(54, Math.abs(y) * 1.6);
+              if (panel) {
+                if (horizontal && x > 0)
+                  root.querySelector<HTMLElement>('[data-back]')?.click();
+                return;
+              }
+              const items = Array.from(
+                root.querySelectorAll<HTMLAnchorElement>('.menu a'),
+              );
+              if (!items.length) return;
+              const index = Math.max(
+                0,
+                items.findIndex((item) => item === document.activeElement),
+              );
+              if (Math.abs(y) > Math.max(38, Math.abs(x) * 1.6)) {
+                items[
+                  (index + (y < 0 ? 1 : -1) + items.length) % items.length
+                ].focus({ preventScroll: true });
+              } else if (horizontal && x < 0) {
+                const row =
+                  (event.target as Element).closest<HTMLAnchorElement>(
+                    '.menu a',
+                  ) ?? items[index];
+                if (!row.hasAttribute('download')) row.click();
+                else row.focus({ preventScroll: true });
+              }
+            }}
+          >
             {!panel && <Silk paused={paused} />}
             {!expanded && !panel && (
               <>
@@ -433,7 +567,14 @@ export function Terminal({ content }: { content: ScreenContent }) {
                 )}
               </div>
             </header>
-            {panel ? (
+            {panel && !project ? (
+              <SectionPager
+                content={content}
+                panel={panel}
+                paused={paused}
+                key={pathname}
+              />
+            ) : panel ? (
               <ReadingPanel
                 content={content}
                 panel={panel}

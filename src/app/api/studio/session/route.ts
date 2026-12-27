@@ -1,4 +1,6 @@
 import {
+  clientAddress,
+  throttled,
   loginMode,
   failure,
   readJson,
@@ -18,13 +20,13 @@ export async function POST(request: Request) {
       : null;
   if (typeof credential !== 'string')
     return failure('Enter your sign-in credential.', 400);
-  const status = await signIn(
+  const result = await signIn(
     credential,
     request.headers.get('origin')!.startsWith('https://'),
+    clientAddress(request),
   );
-  if (status === 429)
-    return failure('Too many attempts. Try again in a minute.', 429);
-  if (status !== 200)
+  if (result.seconds) return throttled(result.seconds);
+  if (result.status !== 200)
     return failure(
       mode === 'otp'
         ? 'Invalid or already used code. Try a new code.'

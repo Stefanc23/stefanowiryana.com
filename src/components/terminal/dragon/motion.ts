@@ -14,8 +14,8 @@ export function place(host: HTMLElement) {
       desk: true,
       home: 212 * k,
       floor: 658 * k,
-      landing: 244 * k,
-      ground: 859 * k,
+      landing: 373 * k,
+      ground: 868 * k,
       limit: 1034 * k,
       scale,
     };
@@ -45,7 +45,7 @@ export function place(host: HTMLElement) {
   };
 }
 
-const ease = (a: number, b: number, t: number) => {
+export const ease = (a: number, b: number, t: number) => {
   const p = unit((t - a) / (b - a));
   return p * p * (3 - 2 * p);
 };
@@ -65,6 +65,8 @@ function travel(a: number, b: number, time: number) {
 
 // The shoulders and hips already face slightly right in the bind pose.
 export const heading = 0.56;
+// Bank in three-quarter view so the far wing stays visible through the downstroke.
+export const flightYaw = (direction: number) => direction * 0.31 - 0.26;
 export const duration = 20;
 export const jumping = (t: number) =>
   (t > 3 && t < 4.16) || (t > 15.6 && t < 16.83);
@@ -84,7 +86,9 @@ export function pose(
   const change = ease(3, 4.16, t) - ease(15.6, 16.83, t);
   const out = travel(4.44, 8.55, t),
     back = travel(11.73, 15.32, t);
-  const air = arch(3, 4.16, t) + arch(15.6, 16.83, t);
+  const hop = unit((t - 3) / 1.16) + unit((t - 15.6) / 1.23);
+  const arc = Math.abs(sin(PI * hop));
+  const air = windowed(3, 4.16, t, 0.25) + windowed(15.6, 16.83, t, 0.25);
   const life = windowed(0, duration, t, 0.88);
   const active = windowed(2.02, 18.98, t, 1);
   const walk = windowed(4.44, 8.55, t, 0.35) + windowed(11.73, 15.32, t, 0.35);
@@ -94,16 +98,19 @@ export function pose(
   const stride = walk * (1 - fond) * unit(distance);
   const excitement = arch(0.1, 1.4, t) + 0.62 * tease;
   const settle =
-    arch(4.16, 4.56, t) + arch(16.83, 17.28, t) + 0.5 * arch(2.61, 3, t);
+    arch(4.16, 4.56, t) +
+    arch(16.83, 17.28, t) +
+    0.65 * (arch(2.61, 3, t) + arch(15.32, 15.6, t));
   const phase = seconds % 4.63;
   const blink = arch(0.32, 0.51, phase) + arch(3.93, 4.11, phase);
   // Face along the ledge before planting the first paw. Only look out at
   // the visitor while stationary, with the return turn finished before travel.
-  const right = ease(3, 4.16, t) - ease(8.55, 9.27, t);
-  const left = ease(10.79, 11.73, t) - ease(15.6, 16.83, t);
+  const right = ease(2.65, 3.97, t) - ease(8.55, 9.27, t);
+  const left = ease(10.79, 11.73, t) - ease(16.08, 17.08, t);
   const profile = right + left;
   const yaw =
     (PI / 2 - heading) * right - (PI / 2 + heading) * left - 0.193 * tease;
+  const direction = t < 10 ? 1 : -1;
   const glance = (0.595 * right - 1.12 * left) * (1 - 0.72 * fond);
   const pivot = arch(8.55, 9.27, t) + arch(10.79, 11.73, t);
   const motion = {
@@ -117,24 +124,24 @@ export function pose(
     phase: (t < 10 ? out : back) * cycles,
     cycles,
     strideLength: distance / cycles,
-    profile,
+    profile: mix(profile, 0.42, air),
     pivot,
     stride,
     air,
     spread: air * (desk ? 0.72 : 1) + excitement * 0.438 + 0.124 * fond,
-    flutter: sin((t - 3) * PI * 3.58) * air,
+    flutter: sin(hop * PI * 4) * air,
     tail: desk ? windowed(1.47, 18.97, t, 1.46) : 1,
-    returnTrip: ease(8.72, 11.73, t) - ease(15.47, 16.85, t),
+    returnTrip: ease(8.72, 11.73, t) - ease(16.08, 17.08, t),
     fond,
     nod:
       life *
       (0.213 * sin(seconds * 3.34) +
         0.8 * excitement -
-        0.91 * settle -
+        0.91 * settle +
+        0.85 * air * Math.cos(PI * hop) -
         0.63 * tease),
     look:
-      glance -
-      yaw -
+      mix(glance - yaw, direction * 0.15, air) -
       0.193 * tease +
       life *
         ((0.102 - 0.06 * profile) * sin(seconds * 2.3) -
@@ -149,10 +156,13 @@ export function pose(
   };
   return {
     motion,
-    yaw,
+    yaw: mix(yaw, flightYaw(direction), air),
     x: mix(home, landing, change) + (limit - landing) * (out - back),
     floor: mix(floor, ground, change),
-    lift: air * (desk ? 0.86 : 0.435) + 0.09 * pivot - 0.035 * settle,
+    lift:
+      arc * (desk ? Math.min(1.65, ((ground - floor) * 0.48) / scale) : 0.435) +
+      0.09 * pivot -
+      0.035 * settle,
     scale,
   };
 }

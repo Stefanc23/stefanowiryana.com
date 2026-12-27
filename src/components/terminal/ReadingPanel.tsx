@@ -4,6 +4,7 @@ import type { ScreenContent } from '@/lib/content';
 import { useRef, useEffect } from 'react';
 import { type Panel } from '@/lib/routes';
 import { Contacts, ScreenLink } from './links';
+import { portraitSource } from './portrait';
 import { ProjectArt } from './ProjectArt';
 
 type Project = ScreenContent['projects'][number];
@@ -25,11 +26,12 @@ function ProfileView({ profile }: { profile: ScreenContent['profile'] }) {
       {profile.photo && (
         <div className="portrait">
           <Image
-            src={profile.photo}
+            src={portraitSource(profile.photo)}
             alt={profile.name}
             width={540}
             height={810}
-            loading="eager"
+            loading="lazy"
+            decoding="async"
             unoptimized
           />
         </div>

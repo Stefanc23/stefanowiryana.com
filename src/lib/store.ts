@@ -58,6 +58,7 @@ export async function artwork(id: string) {
   const { data } = await publishedSnapshot();
   const path = '/media/' + id;
   return {
+    sessionOnly: true,
     bytes: row.bytes as ArrayBuffer,
     visible:
       data.profile.photo === path ||

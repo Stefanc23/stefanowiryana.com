@@ -129,6 +129,41 @@
   letter-spacing: -0.008em;
   overflow-wrap: anywhere;
 }
+@property --reveal-radius {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+.role-reveal {
+  display: inline-grid;
+  vertical-align: baseline;
+  white-space: nowrap;
+  transition: --reveal-radius 0.42s cubic-bezier(0.22, 0.68, 0.33, 1);
+}
+.role-reveal[data-revealing] {
+  --reveal-radius: 4.65em;
+}
+.role-reveal > span {
+  grid-area: 1 / 1;
+  pointer-events: none;
+  mask-image: radial-gradient(
+    circle at var(--reveal-x, 50%) var(--reveal-y, 50%),
+    var(--inner) calc(var(--reveal-radius) - 0.36em),
+    var(--outer) var(--reveal-radius)
+  );
+}
+.role-prefix {
+  --inner: transparent;
+  --outer: black;
+}
+.role-alternate {
+  --inner: black;
+  --outer: transparent;
+  color: var(--orange);
+  letter-spacing: 0.14em;
+  text-align: right;
+  user-select: none;
+}
 .menu {
   display: grid;
   margin-top: 5.7cqh;

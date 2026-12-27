@@ -58,6 +58,11 @@ test('local Studio starts from published data and isolates each login', async ({
         { timeout: 15000 },
       )
       .toBe(200);
+    expect(
+      (await request.get(origin + data.profile.photo)).headers()[
+        'cache-control'
+      ],
+    ).toContain('immutable');
     await login(request);
     await login(other);
     const read = async (client: typeof request) =>
@@ -78,7 +83,9 @@ test('local Studio starts from published data and isolates each login', async ({
       data: await readFile('public/logo.png'),
     });
     const { url } = await upload.json();
-    expect((await request.get(origin + url)).status()).toBe(200);
+    const uploaded = await request.get(origin + url);
+    expect(uploaded.status()).toBe(200);
+    expect(uploaded.headers()['cache-control']).toBe('private, no-store');
     expect((await other.get(origin + url)).status()).toBe(404);
     await request.delete(origin + '/api/studio/session', { headers });
     await login(request);

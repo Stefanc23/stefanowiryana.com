@@ -1,4 +1,12 @@
-import { duration, jumping, place, pose, unit } from './motion';
+import {
+  duration,
+  ease,
+  flightYaw,
+  jumping,
+  place,
+  pose,
+  unit,
+} from './motion';
 import { makeDragon } from './sculpt';
 
 export async function play(
@@ -66,10 +74,9 @@ export async function play(
     headY = ease(headY, y, 8);
     return Math.abs(x - headX) + Math.abs(y - headY) > 0.002;
   }
-  let lastPoint: { x: number; y: number } | undefined;
-  let start: { x: number; y: number } | undefined;
-  let startTail = 0;
-  let lastTail = 0;
+  type Point = { x: number; y: number; pose: ReturnType<typeof pose> };
+  let lastPoint: Point | undefined;
+  let start: Point | undefined;
   const stopped = () => paused || reduced.matches;
   const shadow = layer.querySelector<HTMLElement>('.dragon-shadow')!;
   const contacts = shadow.querySelectorAll('i');
@@ -101,18 +108,50 @@ export async function play(
       p.motion.life = affection;
     }
     if (flight < 1 && start && stage.desk) {
-      const t = flight * flight * (3 - 2 * flight);
-      const air = Math.sin(Math.PI * flight);
-      p.x += (start.x - bounds.left - p.x) * (1 - t);
+      // Work in screen space while the camera moves. Clear the bezel
+      // horizontally on descent and brake before placing the paws.
+      const t = ease(0, 0.87, flight);
+      const horizontal = focused ? t : ease(0, 0.77, flight);
+      const air = ease(0, 0.19, flight) * (1 - ease(0.67, 0.87, flight));
+      const arc = Math.sin(Math.PI * Math.min(1, flight / 0.87));
+      const dx = bounds.left + p.x - start.x;
+      const settle = Math.sin(Math.PI * unit((flight - 0.87) / 0.13));
+      p.x -= dx * (1 - horizontal);
       p.floor += (start.y - bounds.top - p.floor) * (1 - t);
-      p.lift = air * (focused ? 1.14 : 0.78);
+      const room = Math.max(0, bounds.top + p.floor - 3.5 * p.scale);
+      p.lift = Math.min(room / p.scale, arc * 1.42) - 0.04 * settle;
+      const bank = Math.tanh(dx / 96);
       p.motion.air = air;
-      p.motion.tail = startTail * (1 - t) + p.motion.tail * t;
-      p.motion.spread = 0.74 * air;
-      p.motion.flutter = air * Math.sin(4 * Math.PI * flight);
-      p.motion.active = air;
-      p.motion.nod = air * (focused ? 0.74 : -0.7);
-      p.yaw = (focused ? 0.42 : -0.72) * air;
+      p.motion.tail += (1 - p.motion.tail) * (1 - ease(0.68, 1, flight));
+      p.motion.spread = 0.9 * air;
+      p.motion.flutter = air * Math.sin((6 * Math.PI * flight) / 0.87);
+      p.motion.active += (1 - p.motion.active) * air;
+      p.motion.settle = settle;
+      p.motion.nod = (focused ? 1 : -0.85) * arc + air * (t - 0.5) - settle;
+      p.motion.tilt = -0.12 * bank * arc;
+      p.yaw += (flightYaw(bank) - p.yaw) * air;
+      p.motion.look += (bank * 0.15 - p.motion.look) * air;
+      p.motion.stride *= ease(0.87, 1, flight);
+      p.motion.profile += (0.42 - p.motion.profile) * air;
+      // A focus reversal can start mid-stride or mid-wingbeat.
+      const blend = ease(0, 0.24, flight);
+      p.yaw += (start.pose.yaw - p.yaw) * (1 - blend);
+      for (const key of [
+        'air',
+        'tail',
+        'active',
+        'spread',
+        'flutter',
+        'look',
+        'tilt',
+        'nod',
+        'profile',
+        'returnTrip',
+        'stride',
+        'phase',
+      ] as const) {
+        p.motion[key] += (start.pose.motion[key] - p.motion[key]) * (1 - blend);
+      }
     }
     layer.dataset.perch =
       flight < 1
@@ -123,10 +162,11 @@ export async function play(
             ? 'desk'
             : 'device';
     lastPoint = {
+      pose: p,
       x: bounds.left + p.x,
       y: bounds.top + p.floor - p.scale * p.lift,
     };
-    lastTail = p.motion.tail;
+
     if (!stopped() && stage.desk) {
       const weight = 1 - affection;
       p.motion.gazeX = eyesX * weight;
@@ -153,7 +193,7 @@ export async function play(
     shadow.style.height = (stage.desk && !perched ? 0.44 : 0.155) + 'em';
     shadow.style.opacity = String(
       flight < 1
-        ? 0
+        ? ease(0.78, 0.89, flight)
         : 1 - p.motion.air * (stage.desk ? 1 : 0.7) - 0.32 * p.motion.pivot,
     );
     shadow.style.transform =
@@ -216,10 +256,10 @@ export async function play(
     }
     last = now;
     const dt = Math.min(0.18, delta);
-    flight = stopped() || !stage.desk ? 1 : unit(flight + dt / 0.79);
+    flight = stopped() || !stage.desk ? 1 : unit(flight + dt / 1.38);
     if (!stopped()) {
       time += dt;
-      if (awake && !focused) {
+      if (awake && !focused && flight === 1) {
         // Slow to a stop for a stroke, then ease back into the current step.
         progress += dt * (jumping(progress) ? 1 : 1 - unit(affection * 1.8));
         if (progress >= duration) {
@@ -228,10 +268,13 @@ export async function play(
           schedule();
         }
       }
+      attention += ((hovering ? 1 : 0) - attention) * (1 - Math.exp(-dt * 9));
+    }
+    // Manual strokes still finish while ambient motion is paused.
+    if (!reduced.matches) {
       if (!holding && !jumping(progress)) pet = Math.max(0, pet - dt);
       const target = holding ? 1 : unit(pet * 1.75);
       affection += (target - affection) * (1 - Math.exp(-dt * 12));
-      attention += ((hovering ? 1 : 0) - attention) * (1 - Math.exp(-dt * 9));
     }
     const watching = follow(dt);
     try {
@@ -243,13 +286,12 @@ export async function play(
       return;
     }
     if (
-      !stopped() &&
-      (watching ||
-        flight < 1 ||
-        (awake && !focused) ||
-        pet > 0 ||
-        affection > 0.005 ||
-        Math.abs(attention - (hovering ? 1 : 0)) > 0.01)
+      (!reduced.matches && (pet > 0 || affection > 0.005)) ||
+      (!stopped() &&
+        (watching ||
+          flight < 1 ||
+          (awake && !focused) ||
+          Math.abs(attention - (hovering ? 1 : 0)) > 0.01))
     )
       request();
     else last = 0;
@@ -289,6 +331,11 @@ export async function play(
     }
   }
   function touch() {
+    if (paused && !reduced.matches) {
+      pet = 0.84;
+      request();
+      return;
+    }
     if (focused && !stopped()) {
       pet = 1.55;
       spark();
@@ -313,6 +360,7 @@ export async function play(
   }
   function down(e: PointerEvent) {
     if (!e.isPrimary || e.button !== 0) return;
+    e.preventDefault();
     button.setPointerCapture(e.pointerId);
     holding = awake;
     touch();
@@ -379,14 +427,23 @@ export async function play(
       if (value === focused) return;
       focused = value;
       start = lastPoint;
-      startTail = lastTail;
+
       flight = start && stage.desk && !stopped() ? 0 : 1;
-      progress = pet = affection = 0;
-      awake = value;
+      // Resume a desk excursion after focus. Otherwise return to the books.
+      if (!stage.desk || progress < 3.58 || progress > 16.2) progress = 0;
+      else progress = Math.max(4.44, Math.min(progress, 15.32));
+      pet = affection = 0;
+      awake = value || progress > 0;
       restart();
     },
     pause(value: boolean) {
       paused = value;
+      if (paused && !reduced.matches) {
+        progress = pet = affection = attention = 0;
+        awake = focused;
+        for (const star of motes.children)
+          star.getAnimations().forEach((a) => a.cancel());
+      }
       restart();
     },
     dispose() {

@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import type { NextConfig } from 'next';
 
 const pdfFonts = [
@@ -16,6 +18,13 @@ const nextConfig: NextConfig = {
   // The 16.5 CLI checker intermittently fails to parse --showConfig here.
   // Keep full type checking through the TypeScript 5 compiler API.
   experimental: { useTypeScriptCli: false },
+  env: {
+    BUNDLED_PORTRAIT_PATH:
+      '/media/' +
+      createHash('sha256')
+        .update(readFileSync('public/art/stefano.webp'))
+        .digest('hex'),
+  },
   devIndicators: false,
   allowedDevOrigins: ['127.0.0.1'],
   poweredByHeader: false,

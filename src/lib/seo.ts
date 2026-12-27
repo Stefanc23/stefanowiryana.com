@@ -146,7 +146,13 @@ export function structuredData(
   const pageId = seo.url + '#webpage';
   const workId = seo.url + '#project';
   const breadcrumbId = seo.url + '#breadcrumb';
-  const profiles = [profile.linkedin, profile.github].filter(Boolean);
+  const profiles = [
+    profile.linkedin,
+    profile.github,
+    profile.instagram,
+    profile.x,
+    profile.youtube,
+  ].filter(Boolean);
   const pageType =
     panel === 'profile'
       ? 'ProfilePage'

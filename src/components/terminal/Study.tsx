@@ -1,5 +1,40 @@
-import { useContext, useEffect, useRef } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 import { Graphics } from './scene-mode';
+
+function Engraving() {
+  const [year, setYear] = useState('');
+  useEffect(() => {
+    const calendar = new Intl.DateTimeFormat('en', {
+      year: 'numeric',
+      timeZone: 'Asia/Jakarta',
+    });
+    const refresh = () => setYear(calendar.format());
+    refresh();
+    const timer = setInterval(refresh, 60000);
+    return () => clearInterval(timer);
+  }, []);
+  return (
+    year && (
+      <svg
+        className="engraving"
+        viewBox="0 0 1586 992"
+        preserveAspectRatio="none"
+      >
+        <defs>
+          <linearGradient id="engraved-walnut" x2="0%" y2="100%">
+            <stop stopColor="#100502" />
+            <stop offset="0.55" stopColor="#2b0e06" />
+            <stop offset="0.9" stopColor="#6e3116" />
+            <stop offset="1" stopColor="#a65b30" />
+          </linearGradient>
+        </defs>
+        <text x="793" y="891" textAnchor="middle">
+          © {year} | Built with ♥ by Stefano assisted by 6.3 Astra
+        </text>
+      </svg>
+    )
+  );
+}
 
 export function Study({ paused }: { paused: boolean }) {
   const { enabled, failed } = useContext(Graphics);
@@ -94,6 +129,7 @@ export function Study({ paused }: { paused: boolean }) {
 
   return (
     <div className="environment" aria-hidden="true">
+      <Engraving />
       <canvas ref={canvas} width={1586} height={992} />
     </div>
   );

@@ -45,6 +45,44 @@ function LinkedIn() {
   );
 }
 
+function Instagram() {
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+    >
+      <rect x="2" y="2" width="20" height="20" rx="6" />
+      <circle cx="12" cy="12" r="4.6" />
+      <circle cx="17.8" cy="6.3" r="1.25" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
+function XLogo() {
+  return (
+    <svg aria-hidden viewBox="0 0 24 24" fill="currentColor">
+      <path
+        fillRule="evenodd"
+        d="M1 2h6.8l5.4 7.2L19.5 2H22l-7.7 8.7L23 22h-6.8l-5.9-7.8L3.5 22H1l8.2-9.3L1 2Zm3.6 1.8L17 20.2h2.4L6.9 3.8Z"
+      />
+    </svg>
+  );
+}
+
+function YouTube() {
+  return (
+    <svg aria-hidden viewBox="0 0 24 24" fill="currentColor">
+      <path
+        fillRule="evenodd"
+        d="M12 4C2 4 1 4 1 12s1 8 11 8 11 0 11-8-1-8-11-8ZM10 8.5v7l6-3.5Z"
+      />
+    </svg>
+  );
+}
+
 export function Contacts({
   profile,
   full = false,
@@ -67,6 +105,9 @@ export function Contacts({
       Icon: LinkedIn,
     },
     { label: 'GitHub', url: profile.github, Icon: GitHub },
+    { label: 'Instagram', url: profile.instagram, Icon: Instagram },
+    { label: 'X', url: profile.x, Icon: XLogo },
+    { label: 'YouTube', url: profile.youtube, Icon: YouTube },
   ].filter((link) => link.url);
   if (!contacts.length) return null;
   return (
@@ -79,7 +120,9 @@ export function Contacts({
             full && label === 'Email' ? 'Email ' + profile.email : label
           }
           title={label === 'Email' ? profile.email : label}
-          target={label === 'GitHub' ? '_blank' : undefined}
+          target={
+            label === 'Email' || label === 'LinkedIn' ? undefined : '_blank'
+          }
           rel="noreferrer"
         >
           <Icon aria-hidden />

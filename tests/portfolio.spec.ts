@@ -186,6 +186,11 @@ test('downloads a PDF from the menu and exposes sound, motion and display contro
   await openScene(page);
   await page.getByRole('button', { name: 'Pause motion' }).click();
   await expect(main(page)).toHaveAttribute('data-paused', 'true');
+  const companion = page.locator('.companion');
+  await page.locator('.pet').click();
+  await expect(companion).toHaveAttribute('data-state', 'petted');
+  await expect(companion).toHaveAttribute('data-state', 'resting');
+  await expect(main(page)).toHaveAttribute('data-paused', 'true');
   await page.getByRole('button', { name: 'Play motion' }).click();
   await expect(main(page)).toHaveAttribute('data-paused', 'false');
 
@@ -251,33 +256,61 @@ test('the upper-right simplified view opens a full-screen menu and persists unti
   await expect(main(page)).toHaveAttribute('data-mode', 'scene');
 });
 
-for (const fault of ['missing', 'throwing'] as const) {
-  test(`the full-screen portfolio remains usable with ${fault} WebGL2`, async ({
-    page,
-  }) => {
-    await faultWebGL(page, fault);
+test.describe('GPU-free screenshot', () => {
+  test.use({ userAgent: 'Mozilla/5.0 HeadlessChrome/134.0 Vercel-Screenshot' });
+  test('shows the static room and functional menu', async ({ page }) => {
+    await faultWebGL(page, 'missing');
     await page.goto('/');
-    await expect(main(page)).toHaveAttribute('data-mode', 'unsupported');
-    await expectFullScreenMenu(page);
-    await expect(page.locator('.silk')).not.toHaveAttribute(
-      'data-ready',
-      'true',
-    );
-    await expect(page.locator('.silk')).toHaveCSS(
+    await expect(main(page)).toHaveAttribute('data-mode', 'preview');
+    await expect(menu(page)).toBeVisible();
+    await expect(page.locator('.environment')).toHaveCSS(
       'background-image',
-      /silk\.webp/,
+      /study.webp/,
     );
-    await sceneView(page).click();
-    await expect(page.getByRole('status')).toContainText('3D is unavailable');
-    await expectFullScreenMenu(page);
-    await menu(page).getByRole('link', { name: profile }).click();
-    await expect(page).toHaveURL('/profile');
-    await expect(
-      page.getByRole('heading', { name: seed.profile.name, level: 1 }),
-    ).toBeVisible();
+    await expect
+      .poll(() =>
+        page
+          .locator('.companion')
+          .evaluate((el) => getComputedStyle(el, '::before').backgroundImage),
+      )
+      .toContain('emberwing-rest.webp');
+    expect(
+      await page
+        .locator('.companion')
+        .evaluate((el) => getComputedStyle(el, '::before').visibility),
+    ).toBe('visible');
   });
-}
+});
 
+test.describe('ordinary browser without graphics', () => {
+  test.use({ userAgent: devices['Desktop Chrome'].userAgent });
+  for (const fault of ['missing', 'throwing'] as const) {
+    test(`the full-screen portfolio remains usable with ${fault} WebGL2`, async ({
+      page,
+    }) => {
+      await faultWebGL(page, fault);
+      await page.goto('/');
+      await expect(main(page)).toHaveAttribute('data-mode', 'unsupported');
+      await expectFullScreenMenu(page);
+      await expect(page.locator('.silk')).not.toHaveAttribute(
+        'data-ready',
+        'true',
+      );
+      await expect(page.locator('.silk')).toHaveCSS(
+        'background-image',
+        /silk\.webp/,
+      );
+      await sceneView(page).click();
+      await expect(page.getByRole('status')).toContainText('3D is unavailable');
+      await expectFullScreenMenu(page);
+      await menu(page).getByRole('link', { name: profile }).click();
+      await expect(page).toHaveURL('/profile');
+      await expect(
+        page.getByRole('heading', { name: seed.profile.name, level: 1 }),
+      ).toBeVisible();
+    });
+  }
+});
 test('an unavailable character mesh opens the full-screen menu', async ({
   page,
 }) => {
@@ -458,6 +491,77 @@ for (const device of [
       hasTouch,
       userAgent,
       reducedMotion: 'reduce',
+    });
+
+    test('swipes between sections, tracks a held drag and cancels a short swipe', async ({
+      page,
+    }) => {
+      await openScene(page);
+      await welcome(page).tap();
+      const client = await page.context().newCDPSession(page);
+      async function swipe(
+        from: Locator,
+        dx: number,
+        dy: number,
+        checkDrag = false,
+      ) {
+        const box = (await from.boundingBox())!;
+        const x = box.x + box.width / 2,
+          y = box.y + box.height / 2;
+        await client.send('Input.dispatchTouchEvent', {
+          type: 'touchStart',
+          touchPoints: [{ x, y }],
+        });
+        await client.send('Input.dispatchTouchEvent', {
+          type: 'touchMove',
+          touchPoints: [{ x: x + dx, y: y + dy }],
+        });
+        if (checkDrag) {
+          const track = page.locator('.section-track');
+          await expect(
+            page.locator('.section-neighbor .profile-view'),
+          ).toHaveCount(1);
+          await expect
+            .poll(async () => Math.round((await track.boundingBox())!.x))
+            .toBeCloseTo(dx, -1);
+          await expect(page).toHaveURL('/career');
+        }
+        await client.send('Input.dispatchTouchEvent', {
+          type: 'touchEnd',
+          touchPoints: [],
+        });
+      }
+      await expect(menu(page)).toBeVisible();
+      const row = (name: string) => menu(page).getByRole('link', { name });
+      await swipe(row(profile), 0, -64);
+      await expect(row(career)).toBeFocused();
+      const section = async (path: string, name: string) => {
+        await expect(page).toHaveURL(path);
+        await expect(
+          page.getByRole('region', { name, exact: true }),
+        ).toBeFocused();
+      };
+      await swipe(row(career), -88, 0);
+      await section('/career', career);
+      const reader = page.locator('.section-track > .reading .reader');
+      await swipe(reader, 30, 1, true);
+      await expect(page.locator('.section-neighbor')).toHaveCount(0);
+      await section('/career', career);
+      await swipe(reader, 100, 4, true);
+      await section('/profile', profile);
+      await expect(page.locator('.portrait img')).toHaveJSProperty(
+        'complete',
+        true,
+      );
+      await swipe(reader, -110, 5);
+      await section('/career', career);
+      await swipe(reader, -110, 3);
+      await section('/projects', projects);
+      await swipe(reader, 110, 2);
+      await section('/career', career);
+      await page.locator('[data-back]').tap();
+      await expect(menu(page)).toBeVisible();
+      await expect(row(career)).toBeFocused();
     });
 
     test('opens the handheld menu with touch', async ({ page }) => {

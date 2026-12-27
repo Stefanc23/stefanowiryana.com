@@ -1,4 +1,5 @@
 import 'server-only';
+import { retryAfter } from './studio-limit';
 
 import {
   createCipheriv,
@@ -8,6 +9,7 @@ import {
   randomBytes,
   timingSafeEqual,
 } from 'node:crypto';
+import { isIP } from 'node:net';
 import { TOTP } from 'otpauth';
 import { cookies, headers } from 'next/headers';
 import { canPersist, database, sandbox } from './database';
@@ -121,26 +123,38 @@ export function sameOrigin(request: Request) {
   }
 }
 
-async function limited() {
-  const db = await database();
-  const minute = Math.floor(Date.now() / 60000);
-  const operations = await db.batch(
-    [
-      { sql: 'DELETE FROM studio_attempts WHERE minute<?', args: [minute] },
-      {
-        sql: 'DELETE FROM studio_sessions WHERE expires<=?',
-        args: [Date.now()],
-      },
-      {
-        sql: `INSERT INTO studio_attempts VALUES(?,1)
-      ON CONFLICT(minute) DO UPDATE SET attempts=attempts+1 RETURNING attempts`,
-        args: [minute],
-      },
-    ],
-    'write',
-  );
-  return Number(operations[2].rows[0].attempts) > 12;
+// Only trust the platform's address header in hosted Studio. The loopback
+// test server simulates distinct addresses without a proxy.
+export function clientAddress(request: Request) {
+  const raw = process.env.VERCEL
+    ? request.headers.get('x-vercel-forwarded-for')
+    : localTest
+      ? request.headers.get('x-forwarded-for')
+      : null;
+  const address = raw?.trim() ?? '';
+  const family = isIP(address);
+  const key =
+    family === 6 && !address.includes('%')
+      ? new URL('http://[' + address + ']').hostname
+      : family === 4
+        ? address
+        : 'unknown';
+  return createHmac('sha256', wrappingKey ?? (seed || password))
+    .update('studio-attempt:' + key)
+    .digest('hex');
 }
+
+export function throttled(seconds: number) {
+  const response = failure(
+    seconds > 60
+      ? 'Too many attempts. Try again later.'
+      : 'Too many attempts. Try again in a minute.',
+    429,
+  );
+  response.headers.set('Retry-After', String(seconds));
+  return response;
+}
+
 function consume(secret: string, value: string) {
   const now = Date.now();
   if (!/^\d{6}$/.test(value)) return null;
@@ -160,16 +174,18 @@ export async function rotate(
   currentCode: string,
   next: string,
   newCode: string,
+  ip: string,
 ) {
   const token = (await cookies()).get(cookieName)?.value;
   const auth = await credential();
-  if (!token || auth?.mode !== 'otp' || !wrappingKey) return 403;
-  if (await limited()) return 429;
+  if (!token || auth?.mode !== 'otp' || !wrappingKey) return { status: 403 };
+  const seconds = await retryAfter(await database(), ip);
+  if (seconds) return { status: 429 as const, seconds };
   if (!validSeed.test(next) || next === auth.secret || next === seed)
-    return 400;
+    return { status: 400 };
   const oldStep = consume(auth.secret, currentCode);
   const newStep = consume(next, newCode);
-  if (!oldStep || !newStep) return 400;
+  if (!oldStep || !newStep) return { status: 400 };
   const db = await database();
   const tx = await db.transaction('write');
   try {
@@ -179,12 +195,12 @@ export async function rotate(
       sql: 'UPDATE studio_sessions SET id=? WHERE id=? AND expires>?',
       args: [id, tokenId(token, auth.secret), Date.now()],
     });
-    if (!moved.rowsAffected) return 401;
+    if (!moved.rowsAffected) return { status: 401 };
     if (
       !(await tx.execute(oldStep)).rowsAffected ||
       !(await tx.execute(newStep)).rowsAffected
     )
-      return 400;
+      return { status: 400 };
     await tx.execute({
       sql: 'INSERT OR REPLACE INTO studio_authenticator(id,encrypted) VALUES(1,?)',
       args: [seal(next, wrappingKey)],
@@ -193,23 +209,29 @@ export async function rotate(
       sql: 'DELETE FROM studio_sessions WHERE id<>?',
       args: [id],
     });
+    await tx.execute({
+      sql: 'DELETE FROM studio_attempt_ip WHERE ip=?',
+      args: [ip],
+    });
     await tx.commit();
-    return 200;
+    return { status: 200 };
   } finally {
     tx.close();
   }
 }
 
-export async function signIn(value: string, secure: boolean) {
-  if (await limited()) return 429;
+export async function signIn(value: string, secure: boolean, ip: string) {
+  const seconds = await retryAfter(await database(), ip);
+  if (seconds) return { status: 429 as const, seconds };
   const auth = await credential();
-  if (!auth) return 401;
+  if (!auth) return { status: 401 };
   const db = await database();
   const hash = (value: string) => createHash('sha256').update(value).digest();
   if (auth.mode === 'otp') {
     const step = consume(auth.secret, value);
-    if (!step || !(await db.execute(step)).rowsAffected) return 401;
-  } else if (!timingSafeEqual(hash(value), hash(password))) return 401;
+    if (!step || !(await db.execute(step)).rowsAffected) return { status: 401 };
+  } else if (!timingSafeEqual(hash(value), hash(password)))
+    return { status: 401 };
   const token = randomBytes(32).toString('base64url');
   const id = tokenId(token, auth.secret);
   const snapshot = sandbox ? await initialContent(id) : [];
@@ -219,6 +241,7 @@ export async function signIn(value: string, secure: boolean) {
         sql: 'INSERT INTO studio_sessions(id,expires) VALUES(?,?)',
         args: [id, Date.now() + lifetime * 1000],
       },
+      { sql: 'DELETE FROM studio_attempt_ip WHERE ip=?', args: [ip] },
       ...snapshot,
     ],
     'write',
@@ -230,7 +253,7 @@ export async function signIn(value: string, secure: boolean) {
     maxAge: sandbox ? undefined : lifetime,
     path: '/',
   });
-  return 200;
+  return { status: 200 };
 }
 
 export async function signOut() {

@@ -56,7 +56,11 @@ export async function baselineImage(id: string) {
     args: [path, path, id],
   });
   if (row)
-    return { bytes: row.bytes as ArrayBuffer, visible: Boolean(row.visible) };
+    return {
+      bytes: row.bytes as ArrayBuffer,
+      visible: Boolean(row.visible),
+      sessionOnly: false,
+    };
 }
 
 export async function initialContent(session: string): Promise<InStatement[]> {

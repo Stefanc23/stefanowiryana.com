@@ -132,6 +132,9 @@ export const portfolioSchema = z.object({
     email: z.union([z.literal(''), z.email().max(160)]),
     github: webAddress,
     linkedin: webAddress,
+    instagram: webAddress.optional(),
+    x: webAddress.optional(),
+    youtube: webAddress.optional(),
     seo: z
       .object({
         home: seo.optional(),

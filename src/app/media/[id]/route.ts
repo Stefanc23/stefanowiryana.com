@@ -1,4 +1,3 @@
-import { sandbox } from '@/lib/database';
 import { artwork } from '@/lib/store';
 import { signedIn } from '@/lib/studio-auth';
 
@@ -18,8 +17,8 @@ export async function GET(
     headers: {
       'Content-Type': 'image/webp',
       'Cache-Control':
-        !sandbox && image.visible
-          ? 'public, max-age=0, must-revalidate'
+        !image.sessionOnly && image.visible
+          ? 'private, max-age=86400, immutable'
           : 'private, no-store',
     },
   });

@@ -58,14 +58,20 @@ function glow(
 type FlightPath = { left: number; right: number; altitude: number };
 
 function flock(pen: Pen, phase: number, reverse: boolean, pass?: FlightPath) {
-  if (phase < 0 || phase > 10) return;
+  // Every bird traverses the entire window, including the delayed last pair.
+  const crossing = pass ? 8 : 19;
   // Each bird has its own cadence, banking angle and short glide.
   pen.fillStyle = '#382424';
   for (let i = 0; i < 8; i++) {
     const t = phase - i * 0.28;
-    const x = 213 + t * 34;
+    const u = t / crossing;
+    if (u < 0 || u > 1) continue;
+    const x = 220 + u * 1220;
     const y =
-      269 - t * 9 + Math.sin(i * 3.64) * (i * 3.8) + sin(t * 1.4 + i * 0.4) * 4;
+      246 -
+      94 * sin(u * PI) +
+      Math.sin(i * 3.64) * (i * 3.8) +
+      sin(t * 1.4 + i * 0.4) * 4;
     const spread = 0.78 + 0.18 * sin(i * 2.4);
     const flight = sin(t * turn * (2.64 + i * 0.096) + i * 9);
     const stroke =
@@ -74,13 +80,12 @@ function flock(pen: Pen, phase: number, reverse: boolean, pass?: FlightPath) {
     pen.save();
     pen.globalAlpha = 0.6 + 0.14 * sin(i);
     if (pass) {
-      const u = t / 8;
       pen.translate(
         pass.left + (reverse ? 1 - u : u) * (pass.right - pass.left),
-        pass.altitude + (y - 224) * 0.23,
+        pass.altitude + (y - 190) * 0.16,
       );
       pen.scale(0.44, 0.44);
-    } else pen.translate(reverse ? 1663 - x : x, reverse ? y - 31 : y);
+    } else pen.translate(reverse ? 1663 - x : x, reverse ? y - 10 : y);
     pen.scale((reverse ? -1 : 1) * spread, spread);
     pen.rotate(-0.16 + sin(t * 1.8 + i) * 0.24);
     pen.beginPath();
@@ -97,9 +102,7 @@ function flock(pen: Pen, phase: number, reverse: boolean, pass?: FlightPath) {
 
 // Articulated wings. Shoulder, wrist, and finger angles follow one another,
 // with a longer gliding phase after the downstroke.
-function dragon(pen: Pen, t: number, pass?: FlightPath) {
-  if (t < 0 || t > 14) return;
-  const u = t / 14;
+function silhouette(pen: Pen, t: number, u: number) {
   const heading = 0.36 + sin(u * PI) * 0.33;
   const bank = -0.34 + sin(4.5 * u) * 0.6;
   const flap = t * turn * 0.87;
@@ -133,20 +136,7 @@ function dragon(pen: Pen, t: number, pass?: FlightPath) {
     pen.fill();
   }
   pen.save();
-  const altitude =
-    229 + 43 * cos(u * PI * 2.2) - 34 * u + 2 * sin(flap - 0.6) * energy;
-  if (pass) {
-    pen.translate(
-      pass.right - u * (pass.right - pass.left),
-      pass.altitude + (altitude - 202) * 0.23,
-    );
-    pen.scale(0.52, 0.52);
-  } else pen.translate(1490 - u * 456, altitude);
-  pen.rotate(0.14 * cos(u * turn) + 0.03);
-  const scale = 0.38 + 0.28 * sin(u * PI);
-  pen.scale(scale, scale);
-  pen.fillStyle = '#44302d';
-  pen.globalAlpha = 0.76;
+  pen.fillStyle = '#372022';
   wing(-1);
   pen.beginPath();
   pen.moveTo(-35, 0);
@@ -172,6 +162,98 @@ function dragon(pen: Pen, t: number, pass?: FlightPath) {
   pen.restore();
 }
 
+function dragon(pen: Pen, t: number, pass?: FlightPath) {
+  const u = t / 14;
+  pen.save();
+  const altitude = 229 + 43 * cos(u * PI * 2.2) - 34 * u;
+  if (pass) {
+    pen.translate(
+      pass.right - u * (pass.right - pass.left),
+      pass.altitude + (altitude - 202) * 0.23,
+    );
+    pen.scale(0.52, 0.52);
+  } else pen.translate(1490 - u * 456, altitude);
+  pen.rotate(0.14 * cos(u * turn) + 0.03);
+  const scale = 0.38 + 0.28 * sin(u * PI);
+  pen.scale(scale, scale);
+  pen.globalAlpha = 0.76;
+  silhouette(pen, t, u);
+  pen.restore();
+}
+
+// Two dragons converge, breathe fire across the gap, then peel apart.
+function duel(pen: Pen, t: number) {
+  const u = t / 12;
+  const distance =
+    t < 6 ? 46 + 285 * (1 - t / 6) ** 2 : 46 - 377 * ((t - 6) / 6) ** 1.5;
+  for (const dir of [-1, 1]) {
+    const height =
+      dir * (17 + 62 * Math.tanh((t - 6) * 1.2)) + 5 * sin(t * 2 + dir);
+    pen.save();
+    pen.translate(dir * distance, height);
+    pen.scale(dir, 1);
+    pen.rotate(
+      Math.atan2(height, Math.max(40, distance)) *
+        0.74 *
+        Math.min(1, Math.max(0, 7 - t)),
+    );
+    pen.scale(1.05, 1.05);
+    pen.globalAlpha = 0.87 * Math.min(1, t, 12 - t);
+    silhouette(pen, t + dir * 0.27, u);
+    const burst = Math.max(0, 1 - ((t - 5.68 - dir * 0.28) / 1.04) ** 2);
+    if (burst > 0) {
+      pen.translate(-34, -1);
+      pen.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 20; i++) {
+        const f = i / 20;
+        glow(
+          pen,
+          -f * 45 * burst,
+          f * 4 * sin(f * 11 - t * 19),
+          (4 + 9 * f) * burst,
+          i < 8 ? '#ffb237' : '#ff581a',
+          0.34 * burst * (1 - f * f),
+        );
+      }
+    }
+    pen.restore();
+  }
+}
+
+function meteorShower(pen: Pen, t: number, pass?: FlightPath) {
+  pen.save();
+  pen.globalCompositeOperation = 'lighter';
+  const left = pass?.left ?? 212,
+    right = pass?.right ?? 1460;
+  const scale = pass ? 0.32 : 1;
+  for (let i = 0; i < 26; i++) {
+    const age = (t - (i ? 1.8 + i * 0.21 : 0)) / (i ? 2.45 : 4.8);
+    if (age <= 0 || age >= 1) continue;
+    const energy = sin(PI * age);
+    const x =
+      left +
+      (right - left) * (i ? (0.618 * i) % 1 : 0.18) +
+      scale * (104 - 240 * age);
+    const y = (pass?.altitude ?? 160) + scale * (-105 + age * (i ? 192 : 294));
+    const size = scale * (i ? 0.18 + 0.25 * sin(i) ** 2 : 1);
+    const length = 170 * size;
+    const trail = pen.createLinearGradient(x, y, x + length, y - length);
+    trail.addColorStop(0, '#fff9cf');
+    trail.addColorStop(0.22, '#ff872ba8');
+    trail.addColorStop(1, 'transparent');
+    pen.globalAlpha = energy;
+    pen.fillStyle = trail;
+    pen.beginPath();
+    pen.moveTo(x - 3 * size, y - 3 * size);
+    pen.lineTo(x + length, y - length * (i ? 0.8 : 1.225));
+    pen.lineTo(x + 3 * size, y + 3 * size);
+    pen.fill();
+    glow(pen, x, y, 30 * size, '#ff5916', energy * 0.72);
+    glow(pen, x, y, 8 * size, '#ffeeb3', energy);
+  }
+  pen.restore();
+}
+
 const castleLights = [
   [1381, 247],
   [1341, 288],
@@ -189,17 +271,121 @@ function valley(pen: Pen, t: number) {
     glow(pen, x, y, 7, '#ff9327', 0.23 * lamp);
     glow(pen, x, y, 2.4, '#ffc076', 0.6 * lamp);
   }
-  // A few distant lanterns rising out of the clouds, never over the desk.
-  const time = t % 83;
-  if (time > 37 && time < 61) {
-    for (let i = 0; i < 7; i++) {
-      const age = (time - 37 - i * 1.6) / 14;
-      if (age <= 0 || age >= 1) continue;
-      const x = 311 + sin(i * 5) * 38 + age * 28 + 6 * sin(t * 0.65 + i);
-      const y = 570 - age * 134 - i * 2.3;
-      const brightness = Math.sin(age * PI) * (0.84 + 0.1 * sin(t * 3 + i));
-      glow(pen, x, y, 10, '#ff7a25', brightness * 0.3);
-      glow(pen, x, y, 2.3, '#ffb441', brightness);
+  pen.restore();
+}
+
+// Schedule against scene time so pausing never skips a pass or queues a burst.
+function weather(pen: Pen, pass?: FlightPath) {
+  const lengths = [pass ? 10 : 21, 14, 24, 8, 1.6, 12, 10];
+  let spectacle = 34 + Math.random() * 32;
+  let nextMajor = Math.random() < 0.5 ? 5 : 6;
+  let event = -1,
+    start = 0,
+    next = 0,
+    speed = 1,
+    side = false;
+  return (now: number) => {
+    if (now >= next) {
+      if (now >= spectacle) {
+        event = nextMajor;
+        nextMajor = event === 5 ? 6 : 5;
+        spectacle = now + 72 + Math.random() * 65;
+      } else {
+        const choices = [0, 1, 2, 3, 4].filter((value) => value !== event);
+        event = choices[Math.floor(Math.random() * choices.length)];
+      }
+      start = now + 1 + Math.random() * 4;
+      speed = 0.78 + Math.random() * 0.43;
+      side = Math.random() < 0.5;
+      next = start + lengths[event] / speed;
+    }
+    const t = (now - start) * speed;
+    if (t < 0) return;
+    if (event === 0) return flock(pen, t, side, pass);
+    if (event === 1) return dragon(pen, t, pass);
+    if (event === 6) return meteorShower(pen, t, pass);
+
+    pen.save();
+    // Use one pane for close windblown leaves and distant streaks of light.
+    if (pass) {
+      pen.translate(side ? pass.right - 60 : pass.left + 60, pass.altitude);
+      pen.scale(0.43, 0.43);
+    } else pen.translate(side ? 1330 : 330, 205);
+    if (event === 5) {
+      duel(pen, t);
+    } else if (event === 2) {
+      pen.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 7; i++) {
+        const age = (t - i * 1.6) / 14;
+        if (age <= 0 || age >= 1) continue;
+        const x = sin(i * 5) * 38 + age * 28 + 6 * sin(t * 0.65 + i);
+        const y = (pass ? 54 : 365) - age * 134 - i * 2.3;
+        const brightness = sin(age * PI) * (0.84 + 0.1 * sin(t * 3 + i));
+        glow(pen, x, y, 10, '#ff7a25', brightness * 0.3);
+        glow(pen, x, y, 2.3, '#ffb441', brightness);
+      }
+    } else if (event === 3) {
+      for (let i = 0; i < 6; i++) {
+        const age = (t - i * 0.58) / 5;
+        if (age <= 0 || age >= 1) continue;
+        const angle = age * 14 + i * 4;
+        pen.fillStyle = i % 2 ? '#692c15' : '#bd5821';
+        pen.globalAlpha = 0.76 * sin(age * PI);
+        pen.beginPath();
+        pen.ellipse(
+          194 * age - 97 + 18 * sin(angle),
+          175 * age - 62 + 11 * cos(angle),
+          4,
+          0.3 + 1.5 * Math.abs(sin(angle)),
+          angle,
+          0,
+          turn,
+        );
+        pen.fill();
+      }
+    } else {
+      const u = t / lengths[event];
+      pen.translate(110 - u * 210, -60 + u * 86);
+      const tail = pen.createLinearGradient(0, 0, 64, -26);
+      tail.addColorStop(0, '#fff2ce');
+      tail.addColorStop(1, 'transparent');
+      pen.globalAlpha = sin(u * PI);
+      pen.strokeStyle = tail;
+      pen.beginPath();
+      pen.moveTo(0, 0);
+      pen.lineTo(64, -26);
+      pen.stroke();
+      glow(pen, 0, 0, 4, '#fff2ce', sin(u * PI));
+    }
+    pen.restore();
+  };
+}
+
+function steam(pen: Pen, t: number, x: number, y: number, height: number) {
+  pen.save();
+  pen.translate(x, y);
+  pen.scale(height, height);
+  pen.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 4; i++) {
+    const phase = t * (1.3 + i * 0.12) + i * 4;
+    const path = new Path2D();
+    for (let j = 0; j <= 40; j++) {
+      const u = j / 40;
+      const dx =
+        (i - 1.5) * 0.051 +
+        u * (0.13 * sin(phase - u * 8) + 0.15 * sin(t * 0.67 - u * 3)) +
+        0.025 * sin(phase * 2 - u * 14);
+      path.lineTo(dx, -u);
+    }
+    const haze = pen.createLinearGradient(0, 0, 0, -1);
+    haze.addColorStop(0, 'transparent');
+    haze.addColorStop(0.19 + 0.12 * sin(phase), '#ffe7cc');
+    haze.addColorStop(1, 'transparent');
+    pen.strokeStyle = haze;
+    pen.globalAlpha = 0.012 + 0.006 * sin(phase);
+    for (let j = 1; j <= 7; j++) {
+      pen.lineWidth = 0.018 * j;
+      pen.stroke(path);
     }
   }
   pen.restore();
@@ -309,9 +495,9 @@ function handheldSky(
     right: panes.at(-1)![1] + 24,
     altitude,
   };
+  const events = weather(pen, pass);
   return (seconds: number) => {
-    const loop = seconds % 83;
-    pen.clearRect(0, 0, width, Math.max(bottom, 210));
+    pen.clearRect(0, 0, width, 350);
     pen.save();
     pen.globalCompositeOperation = 'lighter';
     for (const [i, [x, y]] of lights.entries()) {
@@ -320,24 +506,12 @@ function handheldSky(
       glow(pen, x, y, 1.4, '#ffc076', 0.8 * pulse);
     }
     pen.clip(path);
-    for (let i = 0; i < 11; i++) {
-      const p = (loop - 42 - i * 1.3) / 7;
-      if (p <= 0 || p >= 1) continue;
-      const x =
-        pass.left +
-        42 +
-        (pass.right - pass.left - 80) * (0.5 + 0.43 * sin(16 * i)) +
-        p * 15;
-      const y = bottom + 1 - p * (bottom - top + 15);
-      glow(pen, x, y, 4, '#ff7925', sin(p * PI) * 0.78);
-      glow(pen, x, y, 1.2, '#fff7cd', sin(p * PI));
-    }
     pen.globalCompositeOperation = 'source-over';
-    flock(pen, (loop - 0.7) * 0.78, false, pass);
-    dragon(pen, loop - 15, pass);
-    flock(pen, (loop - 30) * 0.85, true, pass);
-    flock(pen, (loop - 64) * 0.62, false, pass);
+    events(seconds);
     pen.restore();
+    if (layout === handhelds.horizontal) steam(pen, seconds, 669, 248, 61);
+    if (layout === handhelds.slate) steam(pen, seconds, 492, 342, 66);
+    if (layout === handhelds.sideways) steam(pen, seconds, 821, 219, 61);
   };
 }
 
@@ -350,17 +524,15 @@ export function createSky(pen: Pen, device: string) {
     return handheldSky(pen, layout);
   }
   const { panes, foreground } = windows();
+  const events = weather(pen);
   return (seconds: number) => {
-    pen.clearRect(0, 0, 1586, 605);
+    pen.clearRect(0, 0, 1586, 640);
     pen.save();
     pen.clip(panes);
     pen.clip(foreground, 'evenodd');
     valley(pen, seconds);
-    const loop = seconds % 83;
-    flock(pen, loop - 1, false);
-    dragon(pen, loop - 15);
-    flock(pen, loop - 30, true);
-    flock(pen, loop - 63, false);
+    events(seconds);
     pen.restore();
+    steam(pen, seconds, 1276, 628, 141);
   };
 }

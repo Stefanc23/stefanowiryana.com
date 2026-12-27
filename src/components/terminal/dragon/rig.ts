@@ -61,8 +61,9 @@ function leg(a: Bone, b: Bone, c: Bone, front: boolean, left: boolean) {
     toe.lerp(track, m.profile).addScaledVector(forward, step.advance);
     toe.y +=
       step.lift * (1 - m.fond) +
-      m.air * (front ? 0.276 : 0.195) +
+      m.air * (front ? 0.47 : 0.29) +
       m.pivot * (front ? 0.114 : 0.064);
+    if (!front) toe.addScaledVector(forward, -0.44 * m.air);
     a.getWorldPosition(root);
     axis.subVectors(toe, root);
     const d = Math.max(
@@ -131,14 +132,18 @@ function tailCurve(chain: Bone[]) {
     segments.forEach(({ bone, azimuth, slope }, i) => {
       const delay = m.time * 2.76 - 0.58 * i;
       const p = m.returnTrip;
-      const angle =
+      const groundAngle =
         out[i] * (1 - p) ** 2 +
         2 * p * (1 - p) * midway[i] +
         back[i] * p * p -
         yaw +
         0.133 * m.life * sin(delay);
+      // Uncurl behind the hips in local space as the body banks.
+      const bank = unit((yaw + 0.57) / 0.62);
+      const trail = -2.34 + 1.52 * bank + 0.13 * sin(delay) - yaw * 0.25;
+      const angle = groundAngle + (trail - groundAngle) * m.air;
       const lift =
-        up[i] + 0.058 * m.life * cos(delay) + 0.133 * m.air + 0.065 * m.fond;
+        up[i] + 0.058 * m.life * cos(delay) + 0.085 * m.air + 0.065 * m.fond;
       rotation
         .setFromAxisAngle(y, azimuth + m.tail * (angle - azimuth))
         .multiply(local.setFromAxisAngle(z, (slope - lift) * m.tail))
@@ -197,9 +202,14 @@ export function rigDragon(scene: Group) {
     hips.position.copy(rest);
     hips.position.addScaledVector(forward, -0.406 * m.profile);
     hips.position.y +=
-      0.091 * active + 0.178 * m.profile + 0.043 * bob - 0.054 * settle;
+      0.26 * air +
+      0.091 * active +
+      0.178 * m.profile +
+      0.043 * bob -
+      0.054 * settle;
     hips.rotation.set(0, 0.044 * pace, 0.031 * pace);
     const bow =
+      0.18 * air +
       0.293 * active +
       0.568 * m.profile +
       0.088 * settle -
@@ -213,6 +223,7 @@ export function rigDragon(scene: Group) {
     head.rotation.set(-0.082 * m.nod - 0.206 * fond, m.look, m.tilt, 'YXZ');
     head.quaternion.premultiply(tilt.setFromAxisAngle(across, -bow * 0.455));
     jaw.rotation.x = m.smile * 0.093;
+    const fold = m.profile * (1 - air);
     for (const { dir, eye, baseDepth, wing, fan, front, rear } of sides) {
       eye.scale.y = Math.max(0.018, 1 - m.blink);
       eye.position.z = baseDepth - 0.124 * m.blink;
@@ -220,15 +231,15 @@ export function rigDragon(scene: Group) {
         -0.16 * m.spread,
         dir *
           (0.14 * active +
-            (dir === 1 ? 0.79 : 0.35) * m.profile -
+            (dir === 1 ? 0.79 : 0.35) * fold -
             0.115 * m.spread -
-            0.055 * inhale),
-        dir * (0.261 * m.spread + 0.26 * m.flutter - 0.068 * stride),
+            0.055 * inhale) -
+          yaw * air * 0.62,
+        dir * (0.38 * m.spread + 0.26 * m.flutter - 0.068 * stride),
       );
       fan.rotation.set(
         0.167 * m.flutter,
-        dir *
-          (0.26 * active + (dir === 1 ? 0.79 : 0.55) * m.profile - 0.23 * air),
+        dir * (0.26 * active + (dir === 1 ? 0.79 : 0.55) * fold - 0.23 * air),
         dir * (0.48 * m.spread + 0.34 * m.flutter + 0.037 * inhale),
       );
       front(m);

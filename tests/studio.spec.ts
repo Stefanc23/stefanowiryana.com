@@ -142,6 +142,16 @@ test('an editor can preview, publish and restore a change, without leaking the d
   await signIn(page);
   const oldRevision = await page.locator('.studio-tools small').innerText();
   const revision = Number(oldRevision.match(/\d+/)?.[0]);
+  const socials = {
+    Instagram: 'https://instagram.com/example',
+    X: 'https://x.com/example',
+    YouTube: 'https://youtube.com/@example',
+  };
+  for (const [name, url] of Object.entries(socials)) {
+    const field = page.getByLabel(name + ' URL', { exact: true });
+    await expect(field).toHaveValue('');
+    await field.fill(url);
+  }
   await page.getByLabel('Display name').fill('New display');
   await page
     .getByLabel('portrait', { exact: true })
@@ -210,7 +220,11 @@ test('an editor can preview, publish and restore a change, without leaking the d
   await button('Publish').click();
   await button('Publish now').click();
   await expect(page.getByRole('status')).toHaveText('Published');
-  expect((await request.get(media)).status()).toBe(200);
+  const publishedImage = await request.get(media);
+  expect(publishedImage.status()).toBe(200);
+  expect(publishedImage.headers()['cache-control']).toBe(
+    'private, max-age=86400, immutable',
+  );
   expect((await request.get('/projects/new-sample')).status()).toBe(200);
   expect(await (await request.get('/sitemap.xml')).text()).toContain(
     '/projects/new-sample',
@@ -220,6 +234,11 @@ test('an editor can preview, publish and restore a change, without leaking the d
   ).toContain('New-resume.pdf');
   const html = await (await request.get('/')).text();
   expect(html).toContain('New display');
+  const profilePage = await (await request.get('/profile')).text();
+  for (const url of Object.values(socials)) {
+    expect(html).toContain('href="' + url + '"');
+    expect(profilePage).toContain('href="' + url + '"');
+  }
   expect(html).not.toContain('Private draft text.');
   await button('Restore previous').click();
   await button('Restore draft').click();

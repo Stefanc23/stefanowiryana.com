@@ -1,7 +1,7 @@
 import { createContext, useCallback, useEffect, useState } from 'react';
 
 const key = 'portfolio.view';
-type Mode = 'checking' | 'scene' | 'simple' | 'unsupported';
+type Mode = 'preview' | 'checking' | 'scene' | 'simple' | 'unsupported';
 
 export function discardWebGLContext(
   context: WebGL2RenderingContext | undefined,
@@ -60,7 +60,16 @@ export function useSceneMode() {
       } catch {
         /* Use feature detection instead. */
       }
-      const detected = capable() ? 'scene' : 'unsupported';
+      // Screenshot services can render the server artwork without a GPU.
+      const preview =
+        /HeadlessChrome|Vercel(?:bot|[- /]?(?:screenshot|preview))|Googlebot|bingbot|PageSpeed Insights|Chrome-Lighthouse|screenshotbot/i.test(
+          navigator.userAgent,
+        );
+      const detected = capable()
+        ? 'scene'
+        : preview
+          ? 'preview'
+          : 'unsupported';
       setMode((current) => (current === 'checking' ? detected : current));
     });
     return () => window.cancelAnimationFrame(check);

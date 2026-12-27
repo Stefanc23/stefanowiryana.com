@@ -5,6 +5,8 @@ The finished room and handheld compositions use the built-in Imagegen tool. The 
 | Website asset | Use |
 | --- | --- |
 | `public/art/study.webp` | Wide desk and empty perch |
+| `public/art/study-left.webp`, `public/art/study-right.webp` | Library and hearth beyond the desk on ultrawide displays |
+| `public/art/phone-tall.webp` | Extended ceiling and desk for rotated ultrawide displays |
 | `public/art/phone.webp` | Phone in portrait |
 | `public/art/sideways.webp` | Phone in landscape |
 | `public/art/slate.webp` | Tablet in portrait |

@@ -177,6 +177,22 @@ export function ProfileEditor({
           onChange={(github) => patch({ github })}
           max={512}
         />
+        {(
+          [
+            ['instagram', 'Instagram'],
+            ['x', 'X'],
+            ['youtube', 'YouTube'],
+          ] as const
+        ).map(([key, name]) => (
+          <Field
+            key={key}
+            label={name + ' URL'}
+            type="url"
+            value={p[key] ?? ''}
+            onChange={(url) => patch({ [key]: url })}
+            max={512}
+          />
+        ))}
       </Group>
       <Group title="Menu labels">
         <div className="pair">

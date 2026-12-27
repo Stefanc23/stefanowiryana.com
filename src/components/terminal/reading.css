@@ -583,3 +583,28 @@
     width: 23%;
   }
 }
+
+.section-pager {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: clip;
+  touch-action: pan-y pinch-zoom;
+}
+.section-track,
+.section-neighbor {
+  position: absolute;
+  inset: 0;
+  display: flex;
+}
+.section-neighbor {
+  width: 100%;
+  right: auto;
+}
+@media (max-width: 1024px),
+  (aspect-ratio < 6/5),
+  (pointer: coarse) and (max-width: 1366px) and (max-aspect-ratio: 8/5) {
+  .section-track article {
+    animation: none;
+  }
+}

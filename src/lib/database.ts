@@ -1,3 +1,4 @@
+import { attemptTables } from './studio-limit';
 import 'server-only';
 
 import { createClient, type Client } from '@libsql/client';
@@ -48,7 +49,7 @@ async function connect() {
         `CREATE TABLE IF NOT EXISTS studio_sessions (id TEXT PRIMARY KEY, expires INTEGER NOT NULL)`,
         `CREATE TABLE IF NOT EXISTS studio_authenticator (id INTEGER PRIMARY KEY CHECK(id=1), encrypted TEXT NOT NULL)`,
         `CREATE TABLE IF NOT EXISTS studio_codes (key_id TEXT PRIMARY KEY, counter INTEGER NOT NULL)`,
-        `CREATE TABLE IF NOT EXISTS studio_attempts (minute INTEGER PRIMARY KEY, attempts INTEGER NOT NULL)`,
+        ...attemptTables,
         ...(sandbox
           ? [
               `CREATE TABLE IF NOT EXISTS local_portfolio (
