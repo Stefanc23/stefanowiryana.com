@@ -2,11 +2,11 @@ import { DatabaseSync } from 'node:sqlite';
 import { createClient } from '@libsql/client';
 import { portfolioSchema } from '../src/lib/content.ts';
 
-const url = process.env.PORTFOLIO_IMPORT_URL;
+const url = process.env.PORTFOLIO_SOURCE_URL;
 const token = process.env.PORTFOLIO_IMPORT_TOKEN;
 if (!url?.startsWith('libsql://') || !token) {
   throw new Error(
-    'Set private PORTFOLIO_IMPORT_URL and PORTFOLIO_IMPORT_TOKEN first.',
+    'Set PORTFOLIO_SOURCE_URL and PORTFOLIO_IMPORT_TOKEN first.',
   );
 }
 const local = new DatabaseSync('.portfolio/content.db', { readOnly: true });

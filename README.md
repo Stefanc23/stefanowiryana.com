@@ -55,7 +55,7 @@ The first production request initializes an empty database with bundled content.
 node --env-file=.env.local scripts/import-portfolio.mjs
 ```
 
-The import requires `PORTFOLIO_IMPORT_URL` and `PORTFOLIO_IMPORT_TOKEN` in the private environment. It accepts an empty destination and copies only published portfolio content and media, excluding sessions and authentication records. Remove the import credentials after use. After deployment verify the public routes, sitemap, résumé and Studio login.
+The import uses `PORTFOLIO_SOURCE_URL` and a temporary `PORTFOLIO_IMPORT_TOKEN` in the private environment. It accepts an empty destination and copies only published portfolio content and media, excluding sessions and authentication records. Remove the temporary import token after use. After deployment verify the public routes, sitemap, résumé and Studio login.
 
 ### Authenticator sign-in
 
