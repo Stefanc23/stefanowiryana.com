@@ -589,3 +589,31 @@ test('view labels collapse and expand without shifting the toolbar', async ({
     await button.click();
   }
 });
+
+test('focused navigation plays one page turn per section change', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      if (!this.loop && this.context.state === 'running')
+        performance.mark('effect');
+      return start.apply(this, args);
+    };
+  });
+  await openScene(page);
+  const sound = page.getByRole('button', { name: 'Sound', exact: true });
+  await sound.click();
+  await page.mouse.move(1, 1);
+  const count = () =>
+    page.evaluate(() => performance.getEntriesByName('effect').length);
+  await menu(page).getByRole('link', { name: profile }).click();
+  await expect.poll(count).toBe(1);
+  const tabs = page.getByRole('navigation', { name: 'Portfolio' });
+  await tabs.getByRole('link', { name: career }).click();
+  await expect.poll(count).toBe(2);
+  await tabs.getByRole('link', { name: projects }).press('Enter');
+  await expect.poll(count).toBe(3);
+  await page.keyboard.press('Escape');
+  await expect.poll(count).toBe(4);
+});

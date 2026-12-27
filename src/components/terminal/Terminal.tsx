@@ -194,6 +194,7 @@ export function Terminal({ content }: { content: ScreenContent }) {
     if (preview) document.title = 'Preview / ' + title;
     const node = screen.current;
     if (previous.current !== pathname && node) {
+      play('page');
       const last = previous.current.split('/')[1];
       const backToList =
         panel === 'projects' && !project && previousProject.current;
@@ -209,7 +210,7 @@ export function Terminal({ content }: { content: ScreenContent }) {
       previous.current = pathname;
     }
     previousProject.current = project?.slug || '';
-  }, [panel, project, pathname, title, preview]);
+  }, [panel, project, pathname, title, preview, play]);
 
   useEffect(() => {
     const root = screen.current;
@@ -278,7 +279,7 @@ export function Terminal({ content }: { content: ScreenContent }) {
           if (target.closest('.pet')) play('purr');
           else if (
             target.closest(
-              '.menu a,.welcome,.expand,.view-preference,.restore-scene,.project-row',
+              '.menu a[download],.welcome,.expand,.view-preference,.restore-scene',
             )
           )
             play('page');
