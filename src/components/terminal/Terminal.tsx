@@ -29,7 +29,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { ScreenContent } from '@/lib/content';
 import { locate, panels } from '@/lib/routes';
 
-import { LocalTime, useSwitchSound } from './controls';
+import { LocalTime, useRoomSound } from './controls';
 import { Contacts, previewPath, ScreenLink } from './links';
 import { ReadingPanel } from './ReadingPanel';
 import { Study } from './Study';
@@ -43,6 +43,33 @@ const icons = {
   projects: Folder,
   resume: FileText,
 };
+function ViewButton({
+  simple = false,
+  onClick,
+}: {
+  simple?: boolean;
+  onClick: () => void;
+}) {
+  const [compact, setCompact] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setCompact(true), 1000);
+    return () => window.clearTimeout(timer);
+  }, []);
+  const label = simple ? 'Scene view' : 'Simple view';
+  return (
+    <button
+      className={simple ? 'restore-scene' : 'view-preference'}
+      data-compact={compact}
+      onClick={onClick}
+      aria-label={label}
+      title={label}
+    >
+      {simple ? <Box /> : <RectangleHorizontal />}
+      <span>{label}</span>
+    </button>
+  );
+}
+
 const shortcuts = [...panels, 'resume'] as const;
 
 function Menu({
@@ -147,7 +174,8 @@ export function Terminal({ content }: { content: ScreenContent }) {
   const view = useSceneMode();
   const expanded = view.simple || zoom;
   const [paused, setPaused] = useState(false);
-  const sound = useSwitchSound();
+  const sound = useRoomSound();
+  const play = sound.play;
   const screen = useRef<HTMLDivElement>(null);
   const previous = useRef(pathname);
   const previousProject = useRef('');
@@ -220,6 +248,7 @@ export function Terminal({ content }: { content: ScreenContent }) {
         const index =
           (Math.max(0, current) + (forward ? 1 : -1) + links.length) %
           links.length;
+        play('switch');
         links[index]?.focus({ preventScroll: true });
       } else if (
         event.key === 'Enter' &&
@@ -231,7 +260,7 @@ export function Terminal({ content }: { content: ScreenContent }) {
     }
     window.addEventListener('keydown', keydown);
     return () => window.removeEventListener('keydown', keydown);
-  }, [panel, expanded]);
+  }, [panel, expanded, play]);
 
   return (
     <Graphics.Provider
@@ -246,7 +275,15 @@ export function Terminal({ content }: { content: ScreenContent }) {
         data-paused={paused}
         onClickCapture={(e) => {
           const target = e.target as Element;
-          if (target.closest('button,a,summary')) sound.click();
+          if (target.closest('.pet')) play('purr');
+          else if (
+            target.closest(
+              '.menu a,.welcome,.expand,.view-preference,.restore-scene,.project-row',
+            )
+          )
+            play('open');
+          else if (target.closest('button:not([aria-label="Sound"]),a,summary'))
+            play('switch');
           if (
             panel &&
             !expanded &&
@@ -259,17 +296,7 @@ export function Terminal({ content }: { content: ScreenContent }) {
             setExpanded(true);
         }}
       >
-        {!expanded && !panel && (
-          <button
-            className="view-preference"
-            onClick={view.toggle}
-            aria-label="Simple view"
-            title="Simple view"
-          >
-            <RectangleHorizontal />
-            <span>Simple view</span>
-          </button>
-        )}
+        {!expanded && !panel && <ViewButton onClick={view.toggle} />}
         {view.message && (
           <div className="view-notice" role="status">
             3D is unavailable in this browser. You can still explore the full
@@ -277,9 +304,7 @@ export function Terminal({ content }: { content: ScreenContent }) {
           </div>
         )}
         <div className="machine">
-          {!view.simple && (
-            <Study paused={paused || Boolean(panel) || expanded} />
-          )}
+          {!view.simple && <Study paused={paused} />}
           {!view.simple && (
             <Emberwing focused={Boolean(panel) || expanded} paused={paused} />
           )}
@@ -332,7 +357,13 @@ export function Terminal({ content }: { content: ScreenContent }) {
               <div className="system-tools">
                 <LocalTime profile={content.profile} />
                 <button
-                  title={sound.enabled ? 'Mute' : 'Enable sound'}
+                  title={
+                    sound.failed
+                      ? 'Audio unavailable. Click to retry'
+                      : sound.enabled
+                        ? 'Mute ambience and effects'
+                        : 'Enable ambience and effects'
+                  }
                   onClick={sound.toggle}
                   aria-pressed={sound.enabled}
                   aria-label="Sound"
@@ -350,18 +381,15 @@ export function Terminal({ content }: { content: ScreenContent }) {
                   </button>
                 )}
                 {view.simple ? (
-                  <button
-                    className="restore-scene"
-                    title="Scene view"
-                    aria-label="Scene view"
-                    onClick={() => {
-                      setExpanded(false);
-                      view.toggle();
-                    }}
-                  >
-                    <Box />
-                    <span>Scene view</span>
-                  </button>
+                  <div className="scene-slot">
+                    <ViewButton
+                      simple
+                      onClick={() => {
+                        setExpanded(false);
+                        view.toggle();
+                      }}
+                    />
+                  </div>
                 ) : (
                   <button
                     className="expand"

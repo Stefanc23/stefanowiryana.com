@@ -212,6 +212,10 @@ test('downloads a PDF from the menu and exposes sound, motion and display contro
     'monitor',
   );
   await expect(menu(page)).toBeVisible();
+  const sky = page.locator('.environment canvas');
+  const frame = () => sky.evaluate((el: HTMLCanvasElement) => el.toDataURL());
+  const initial = await frame();
+  await expect.poll(async () => (await frame()) !== initial).toBe(true);
   await page.getByRole('button', { name: 'Restore display' }).click();
   await expect(main(page)).toHaveAttribute('data-expanded', 'false');
   await expect(page.locator('.companion')).toHaveAttribute(
@@ -556,10 +560,32 @@ test('keyboard focus wins over a parked pointer and LinkedIn opens the profile',
   await links.first().hover();
   await page.keyboard.press('ArrowDown');
   await expect(links.nth(1)).toBeFocused();
+  await expect(links.nth(1)).toHaveCSS('outline-style', 'none');
   await expect(links.first().locator('.pointer')).toHaveCSS('opacity', '0');
   await expect(links.nth(1).locator('.pointer')).toHaveCSS('opacity', '1');
   const url = 'https://linkedin.com/in/stefanowiryana';
   await page.route(url, (route) => route.fulfill({ body: 'profile' }));
   await page.getByRole('link', { name: 'LinkedIn' }).click();
   await expect(page).toHaveURL(url);
+});
+
+test('view labels collapse and expand without shifting the toolbar', async ({
+  page,
+}) => {
+  await openScene(page);
+  for (const button of [simpleView(page), sceneView(page)]) {
+    await page.mouse.move(10, 300);
+    await expect(button).toBeVisible();
+    const sound = page.getByRole('button', { name: 'Sound', exact: true });
+    const x = (await sound.boundingBox())!.x;
+    await expect
+      .poll(async () => (await button.boundingBox())!.width)
+      .toBeLessThan(55);
+    await button.hover();
+    await expect
+      .poll(async () => (await button.boundingBox())!.width)
+      .toBeGreaterThan(110);
+    expect((await sound.boundingBox())!.x).toBeCloseTo(x, 1);
+    await button.click();
+  }
 });

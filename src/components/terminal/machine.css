@@ -185,8 +185,7 @@
   transform: none;
 }
 .menu a:focus-visible {
-  outline: 1px dashed var(--orange);
-  outline-offset: 4px;
+  outline: none;
 }
 .status-bar {
   height: 14cqh;
@@ -520,5 +519,66 @@
   }
   .terminal .intro {
     max-width: 100%;
+  }
+}
+
+@media (min-width: 501px) {
+  .scene-slot {
+    font-size: clamp(14px, 1.2cqw, 18px);
+    width: 9em;
+    display: flex;
+    justify-content: flex-end;
+  }
+  .terminal .system-tools .restore-scene,
+  .terminal .view-preference {
+    --diameter: 42px;
+    justify-content: center;
+    width: 9.8em;
+    height: var(--diameter);
+    padding: 0;
+    gap: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    transition:
+      width 0.25s ease,
+      background 0.18s,
+      border-color 0.18s,
+      color 0.18s;
+  }
+  .terminal .system-tools .restore-scene {
+    --diameter: 2.6em;
+    font-size: inherit;
+    & span {
+      display: block;
+    }
+    width: 100%;
+  }
+  .terminal
+    :is(
+      .view-preference,
+      .system-tools .restore-scene
+    )[data-compact='true']:not(:hover, :focus-visible) {
+    width: var(--diameter);
+  }
+  :is(.view-preference, .restore-scene) svg {
+    flex: none;
+  }
+  :is(.view-preference, .restore-scene) span {
+    overflow: hidden;
+    max-width: 7em;
+    margin-left: 0.55em;
+    transition:
+      max-width 0.25s ease,
+      margin 0.25s ease,
+      opacity 0.16s;
+  }
+  :is(.view-preference, .restore-scene)[data-compact='true']:not(
+      :hover,
+      :focus-visible
+    )
+    span {
+    margin-left: 0;
+    max-width: 0;
+    opacity: 0;
   }
 }

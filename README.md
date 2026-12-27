@@ -4,6 +4,8 @@ Stefano Wiryana’s portfolio lives inside an interactive workstation. It carrie
 
 On desktop, select a section or use the arrow keys and Enter. On phones and tablets, tap **Open portfolio** to zoom into the menu. Emberwing sits on the books on desktop and on the device on mobile. Tap or click to wake him, or wait for him to wake on his own. Click again or press and stroke to pet him. **Simple view** on the homepage opens the portfolio without the scene. **Scene view** brings it back, and the browser remembers the preference. The site falls back to Simple view if WebGL 2 is unavailable.
 
+**Sound** starts a looping fireside ambience, key taps, navigation chimes and Emberwing’s trill. Audio loads only after you turn it on and pauses when the tab is hidden.
+
 Next.js renders the public content on the server. `/profile`, `/career`, `/projects`, and `/projects/[slug]` can be opened directly. The site serves page metadata, social cards, a sitemap, and a downloadable PDF at `/resume`.
 
 ## Local setup
@@ -38,8 +40,9 @@ Set `NEXT_PUBLIC_SITE_URL` to your canonical HTTPS address. Serve Studio over HT
 
 1. Run `node scripts/setup-authenticator.mjs` on your computer. It creates a private, ignored `.env.authenticator.local` file and preserves any existing enrollment.
 2. In your authenticator, add a time-based account named Portfolio Studio using only the value after `STUDIO_TOTP_SECRET=`. Use six digits, SHA-1 and a 30-second interval. Keep a recovery copy of the secret in a password manager.
-3. Set the same `STUDIO_TOTP_SECRET` in the hosting environment. Remove `STUDIO_PASSWORD` and `STUDIO_LOCAL_TEST` there. Restart the app. Sign in at `/studio` with a fresh code. An absent or invalid secret disables hosted sign-in. Studio accepts each time step once, with one step of clock drift.
-4. For lost-device recovery, replace the secret through the hosting control panel and enroll the replacement device. Rotating the key invalidates prior sessions. To test locally with codes, put the secret in `.env.local` and restart. A configured authenticator takes precedence over the local password.
+3. Set `STUDIO_TOTP_SECRET` from that file and `STUDIO_ENCRYPTION_KEY` from the independent, ignored `.env.studio-key.local` in your hosting secret manager. Keep a private backup of both. Remove `STUDIO_PASSWORD` and `STUDIO_LOCAL_TEST` there. Restart and use a fresh authenticator code at `/studio`. Each time step is accepted once, with one step of clock drift.
+4. In **Studio → Security**, generate a new enrollment key. Add a separate account, save a private backup and verify fresh codes from both accounts. Closing before activation discards the proposal. Activation signs out other sessions and stores the replacement encrypted in the persistent database. Keep the encryption key stable across deployments. You can remove the bootstrap secret from hosting after verifying the new login.
+5. For lost-device recovery, use the backup of the active enrollment key. If unavailable, take Studio offline, back up the database, set a fresh bootstrap secret on the host, clear `studio_authenticator` and `studio_sessions` in one database transaction, then restart and enroll. The original bootstrap secret alone cannot override an existing enrollment. Test with disposable secrets and a separate database locally.
 
 Back up the full database, which holds the draft, live publication, previous publication, and uploaded image bytes. For a local file, use SQLite’s online backup command with the database path and a private backup location, such as the following command from the repository root.
 

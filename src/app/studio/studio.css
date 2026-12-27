@@ -885,3 +885,26 @@ html:has(.editor-dialog[open]) {
     grid-row: 3;
   }
 }
+
+.security-settings,
+.security-settings form,
+.security-settings label {
+  display: grid;
+  gap: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.security-settings label {
+  gap: 5px;
+}
+.security-settings code {
+  background: #101316;
+  color: #ffb387;
+  padding: 12px;
+  border-radius: 8px;
+  user-select: all;
+  text-align: center;
+}
+.security-settings [role='alert'] {
+  color: #ffad99;
+}

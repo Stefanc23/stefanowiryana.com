@@ -11,11 +11,13 @@ import {
   LogOut,
   RotateCcw,
   Save,
+  Shield,
   Upload,
   UserRound,
   X,
 } from 'lucide-react';
 import Image from 'next/image';
+import { SecuritySettings, type SecurityMode } from './SecuritySettings';
 import { useEffect, useState } from 'react';
 import { portfolioSchema, type Portfolio } from '@/lib/content';
 import type { EditorState } from '@/lib/store';
@@ -78,7 +80,14 @@ async function request(path: string, body?: unknown) {
   return res;
 }
 
-export function Studio({ initial }: { initial: EditorState }) {
+export function Studio({
+  initial,
+  security,
+}: {
+  initial: EditorState;
+  security: SecurityMode;
+}) {
+  const [settings, setSettings] = useState(false);
   const [saved, setSaved] = useState(initial);
   const [data, setData] = useState(initial.data);
   const [tab, setTab] = useState<Tab>('profile');
@@ -350,6 +359,10 @@ export function Studio({ initial }: { initial: EditorState }) {
               </button>
             )}
           </Confirm>
+          <button disabled={!!busy} onClick={() => setSettings(true)}>
+            <Shield />
+            Security
+          </button>
           <Confirm
             title="Leave without saving?"
             description="Unsaved edits in this tab will be lost."
@@ -375,6 +388,9 @@ export function Studio({ initial }: { initial: EditorState }) {
           </small>
         </aside>
       </div>
+      {settings && (
+        <SecuritySettings mode={security} onClose={() => setSettings(false)} />
+      )}
       {file && <PdfPreview file={file} onClose={() => setFile(undefined)} />}
     </main>
   );
