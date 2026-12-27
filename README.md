@@ -4,7 +4,7 @@ Stefano Wiryana’s portfolio lives inside an interactive workstation. It carrie
 
 On desktop, select a section or use the arrow keys and Enter. On phones and tablets, tap **Open portfolio** to zoom into the menu. Emberwing sits on the books on desktop and on the device on mobile. Tap or click to wake him, or wait for him to wake on his own. Click again or press and stroke to pet him. **Simple view** on the homepage opens the portfolio without the scene. **Scene view** brings it back, and the browser remembers the preference. The site falls back to Simple view if WebGL 2 is unavailable.
 
-**Sound** starts a looping fireside ambience, key taps, navigation chimes and Emberwing’s trill. Audio loads only after you turn it on and pauses when the tab is hidden.
+**Sound** starts soft wind, parchment turns and Emberwing’s trill. Hover or focus Sound to adjust ambience and effects separately. Your browser remembers the mix and mute state. Returning visitors may need to interact before playback resumes.
 
 Next.js renders the public content on the server. `/profile`, `/career`, `/projects`, and `/projects/[slug]` can be opened directly. The site serves page metadata, social cards, a sitemap, and a downloadable PDF at `/resume`.
 

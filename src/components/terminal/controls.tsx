@@ -22,10 +22,19 @@ export function LocalTime({ profile }: { profile: Profile }) {
   );
 }
 
-type Cue = 'study' | 'switch' | 'open' | 'purr';
+type Cue = 'wind' | 'page' | 'purr';
 
-function createRoom() {
+const defaults = { ambience: 65, effects: 65, enabled: false };
+type Mix = typeof defaults;
+const storageKey = 'sw-sound-v1';
+function createRoom(mix: Mix) {
   const context = new AudioContext();
+  const ambience = context.createGain(),
+    effects = context.createGain();
+  ambience.connect(context.destination);
+  effects.connect(context.destination);
+  ambience.gain.value = mix.ambience / 100;
+  effects.gain.value = mix.effects / 100;
   const controller = new AbortController();
   const buffers = new Map<Cue, Promise<AudioBuffer>>();
   const playing = new Map<Cue, AudioBufferSourceNode>();
@@ -46,16 +55,16 @@ function createRoom() {
     const source = context.createBufferSource();
     const gain = context.createGain();
     source.buffer = buffer;
-    source.loop = cue === 'study';
-    const level = { study: 0.8, open: 0.68, switch: 0.68, purr: 0.85 }[cue];
+    source.loop = cue === 'wind';
+    const level = { wind: 1, page: 0.85, purr: 1 }[cue];
     if (source.loop) {
-      // Skip the MP3 encoder padding around the crossfaded 23.8-second loop.
-      source.loopStart = buffer.duration > 23.82 ? 1105 / 48000 : 0;
-      source.loopEnd = source.loopStart + 23.8;
+      // Skip the MP3 encoder padding around the crossfaded 22.8-second loop.
+      source.loopStart = buffer.duration > 22.82 ? 1105 / 48000 : 0;
+      source.loopEnd = source.loopStart + 22.8;
       gain.gain.setValueAtTime(0, context.currentTime);
       gain.gain.linearRampToValueAtTime(level, context.currentTime + 1.2);
     } else gain.gain.value = level;
-    source.connect(gain).connect(context.destination);
+    source.connect(gain).connect(source.loop ? ambience : effects);
     playing.get(cue)?.stop();
     playing.set(cue, source);
     source.start();
@@ -68,12 +77,19 @@ function createRoom() {
   return {
     async start() {
       await context.resume();
-      await Promise.all([
-        play('open'),
-        play('study'),
-        load('switch'),
-        load('purr'),
-      ]);
+      await Promise.all([play('wind'), load('page'), load('purr')]);
+    },
+    adjust(value: Mix) {
+      ambience.gain.setTargetAtTime(
+        value.ambience / 100,
+        context.currentTime,
+        0.015,
+      );
+      effects.gain.setTargetAtTime(
+        value.effects / 100,
+        context.currentTime,
+        0.015,
+      );
     },
     play,
     close() {
@@ -86,39 +102,79 @@ function createRoom() {
 
 export function useRoomSound() {
   const room = useRef<ReturnType<typeof createRoom> | null>(null);
-  const [enabled, setEnabled] = useState(false);
+  const [mix, setMix] = useState(defaults);
   const [failed, setFailed] = useState(false);
-  useEffect(
-    () => () => {
-      room.current?.close();
-      room.current = null;
-    },
-    [],
-  );
-  const play = useCallback((cue: Exclude<Cue, 'study'>) => {
-    void room.current?.play(cue).catch(() => {});
-  }, []);
-  async function toggle() {
-    if (room.current) {
-      room.current.close();
-      room.current = null;
-      setEnabled(false);
-      return;
-    }
+  const start = useCallback(async (value: Mix) => {
+    if (room.current) return;
     setFailed(false);
     let active;
     try {
-      active = createRoom();
+      active = createRoom(value);
       room.current = active;
-      setEnabled(true);
       await active.start();
     } catch {
       if (active && room.current !== active) return;
       active?.close();
       room.current = null;
-      setEnabled(false);
+      setMix((old) => ({ ...old, enabled: false }));
       setFailed(true);
     }
+  }, []);
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      try {
+        const saved = JSON.parse(localStorage.getItem(storageKey) ?? 'null');
+        if (
+          typeof saved?.enabled === 'boolean' &&
+          [saved.ambience, saved.effects].every(
+            (n) => Number.isInteger(n) && n >= 0 && n <= 100,
+          )
+        )
+          setMix(saved);
+      } catch {
+        /* Storage is optional. */
+      }
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      room.current?.close();
+      room.current = null;
+    };
+  }, []);
+  useEffect(() => {
+    if (!mix.enabled || room.current) return;
+    // Browsers may require a fresh gesture after navigation.
+    const resume = () => void start(mix);
+    window.addEventListener('pointerdown', resume, true);
+    window.addEventListener('keydown', resume, true);
+    return () => {
+      window.removeEventListener('pointerdown', resume, true);
+      window.removeEventListener('keydown', resume, true);
+    };
+  }, [mix, start]);
+  function update(value: Mix) {
+    setMix(value);
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(value));
+    } catch {
+      /* Private browsing. */
+    }
+    if (!value.enabled) {
+      room.current?.close();
+      room.current = null;
+    } else if (room.current) room.current.adjust(value);
+    else void start(value);
   }
-  return { enabled, failed, toggle, play };
+  const play = useCallback((cue: 'page' | 'purr') => {
+    void room.current?.play(cue).catch(() => {});
+  }, []);
+  return {
+    mix,
+    enabled: mix.enabled,
+    failed,
+    play,
+    toggle: () => update({ ...mix, enabled: !mix.enabled }),
+    adjust: (channel: 'ambience' | 'effects', level: number) =>
+      update({ ...mix, [channel]: level }),
+  };
 }

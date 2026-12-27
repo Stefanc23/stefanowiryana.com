@@ -214,6 +214,7 @@ export function Terminal({ content }: { content: ScreenContent }) {
   useEffect(() => {
     const root = screen.current;
     function keydown(event: KeyboardEvent) {
+      if (event.target instanceof HTMLInputElement) return;
       if (
         event.ctrlKey ||
         event.metaKey ||
@@ -248,7 +249,6 @@ export function Terminal({ content }: { content: ScreenContent }) {
         const index =
           (Math.max(0, current) + (forward ? 1 : -1) + links.length) %
           links.length;
-        play('switch');
         links[index]?.focus({ preventScroll: true });
       } else if (
         event.key === 'Enter' &&
@@ -260,7 +260,7 @@ export function Terminal({ content }: { content: ScreenContent }) {
     }
     window.addEventListener('keydown', keydown);
     return () => window.removeEventListener('keydown', keydown);
-  }, [panel, expanded, play]);
+  }, [panel, expanded]);
 
   return (
     <Graphics.Provider
@@ -281,9 +281,7 @@ export function Terminal({ content }: { content: ScreenContent }) {
               '.menu a,.welcome,.expand,.view-preference,.restore-scene,.project-row',
             )
           )
-            play('open');
-          else if (target.closest('button:not([aria-label="Sound"]),a,summary'))
-            play('switch');
+            play('page');
           if (
             panel &&
             !expanded &&
@@ -356,20 +354,42 @@ export function Terminal({ content }: { content: ScreenContent }) {
               )}
               <div className="system-tools">
                 <LocalTime profile={content.profile} />
-                <button
-                  title={
-                    sound.failed
-                      ? 'Audio unavailable. Click to retry'
-                      : sound.enabled
-                        ? 'Mute ambience and effects'
-                        : 'Enable ambience and effects'
-                  }
-                  onClick={sound.toggle}
-                  aria-pressed={sound.enabled}
-                  aria-label="Sound"
-                >
-                  {sound.enabled ? <Volume2 /> : <VolumeX />}
-                </button>
+                <div className="sound-mixer">
+                  <button
+                    title={
+                      sound.failed
+                        ? 'Audio unavailable. Click to retry'
+                        : sound.enabled
+                          ? 'Mute ambience and effects'
+                          : 'Enable ambience and effects'
+                    }
+                    onClick={sound.toggle}
+                    aria-pressed={sound.enabled}
+                    aria-label="Sound"
+                  >
+                    {sound.enabled ? <Volume2 /> : <VolumeX />}
+                  </button>
+                  <div className="volume-panel">
+                    {(['ambience', 'effects'] as const).map((channel) => (
+                      <label key={channel}>
+                        {channel === 'ambience' ? 'Ambience' : 'Sound effects'}
+                        <span>{sound.mix[channel]}%</span>
+                        <input
+                          type="range"
+                          aria-label={
+                            channel === 'ambience'
+                              ? 'Ambience'
+                              : 'Sound effects'
+                          }
+                          value={sound.mix[channel]}
+                          onChange={(event) =>
+                            sound.adjust(channel, event.target.valueAsNumber)
+                          }
+                        />
+                      </label>
+                    ))}
+                  </div>
+                </div>
                 {!view.simple && (
                   <button
                     className="motion"

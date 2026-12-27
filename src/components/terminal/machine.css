@@ -582,3 +582,54 @@
     opacity: 0;
   }
 }
+.sound-mixer {
+  position: relative;
+}
+.volume-panel {
+  position: absolute;
+  right: -8px;
+  top: 100%;
+  z-index: 5;
+  width: min(226px, 60cqw);
+  padding: 14px 17px;
+  display: grid;
+  gap: 11px;
+  background: #15191efc;
+  border: 1px solid #ffffff26;
+  border-radius: 14px;
+  box-shadow: 0 10px 32px #0007;
+  font: 500 13px/1.4 var(--display);
+  color: #f7f4ee;
+  visibility: hidden;
+  opacity: 0;
+  transition:
+    opacity 0.15s,
+    visibility 0.15s;
+}
+.sound-mixer:is(:hover, :has(:focus-visible), :has(input:active))
+  .volume-panel {
+  visibility: visible;
+  opacity: 1;
+}
+.volume-panel label {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px;
+}
+.volume-panel span {
+  color: var(--orange);
+  font-variant-numeric: tabular-nums;
+}
+.volume-panel input {
+  grid-column: 1/-1;
+  width: 100%;
+  height: 21px;
+  accent-color: var(--orange);
+  cursor: pointer;
+}
+@media (hover: none) {
+  .sound-mixer:focus-within .volume-panel {
+    visibility: visible;
+    opacity: 1;
+  }
+}
