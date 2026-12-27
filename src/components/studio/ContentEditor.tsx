@@ -182,6 +182,8 @@ export function ProfileEditor({
             ['instagram', 'Instagram'],
             ['x', 'X'],
             ['youtube', 'YouTube'],
+            ['facebook', 'Facebook'],
+            ['tiktok', 'TikTok'],
           ] as const
         ).map(([key, name]) => (
           <Field

@@ -155,6 +155,8 @@ export function structuredData(
     profile.instagram,
     profile.x,
     profile.youtube,
+    profile.facebook,
+    profile.tiktok,
   ].filter(Boolean);
   const pageType =
     panel === 'profile'

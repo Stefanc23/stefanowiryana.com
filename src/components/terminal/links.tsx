@@ -83,6 +83,22 @@ function YouTube() {
   );
 }
 
+function Facebook() {
+  return (
+    <svg aria-hidden viewBox="0 0 24 24" fill="currentColor">
+      <path d="M23 12A11 11 0 1 0 10 22.82V15H7v-3.5h3V9c0-3.2 1.9-5 4.9-5 1.1 0 2.2.1 2.8.25v3.1H16c-1.6 0-2.1.75-2.1 2.1v2.05h3.55L16.9 15h-3v7.83A11 11 0 0 0 23 12Z" />
+    </svg>
+  );
+}
+
+function TikTok() {
+  return (
+    <svg aria-hidden viewBox="0 0 24 24" fill="currentColor">
+      <path d="M13 2h3.6A5.4 5.4 0 0 0 22 7.4V11a9 9 0 0 1-5.4-1.8v6.2a6.8 6.8 0 1 1-6-6.75v3.7A3.2 3.2 0 1 0 13 15.4Z" />
+    </svg>
+  );
+}
+
 export function Contacts({
   profile,
   full = false,
@@ -108,6 +124,8 @@ export function Contacts({
     { label: 'Instagram', url: profile.instagram, Icon: Instagram },
     { label: 'X', url: profile.x, Icon: XLogo },
     { label: 'YouTube', url: profile.youtube, Icon: YouTube },
+    { label: 'Facebook', url: profile.facebook, Icon: Facebook },
+    { label: 'TikTok', url: profile.tiktok, Icon: TikTok },
   ].filter((link) => link.url);
   if (!contacts.length) return null;
   return (

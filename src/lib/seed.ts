@@ -29,6 +29,7 @@ export const seed: Portfolio = {
     email: 'stefanowiryana@gmail.com',
     linkedin: 'https://www.linkedin.com/in/stefanowiryana',
     github: 'https://github.com/Stefanc23',
+    instagram: 'https://www.instagram.com/stfn.cw/',
   },
   labels: {
     profile: 'Profile',

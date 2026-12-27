@@ -262,6 +262,15 @@
   gap: 0.9cqw;
   margin-right: -0.8cqw;
 }
+.status-bar .contacts:has(a:nth-child(7)) {
+  min-width: 0;
+  gap: 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.status-bar .contacts:has(a:nth-child(7)) a {
+  flex: none;
+}
 .contacts a svg {
   width: 1.2em;
   height: 1.2em;

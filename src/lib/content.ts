@@ -139,6 +139,8 @@ export const portfolioSchema = z.object({
     instagram: webAddress.optional(),
     x: webAddress.optional(),
     youtube: webAddress.optional(),
+    facebook: webAddress.optional(),
+    tiktok: webAddress.optional(),
     seo: z
       .object({
         home: seo.optional(),

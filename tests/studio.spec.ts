@@ -146,10 +146,14 @@ test('an editor can preview, publish and restore a change, without leaking the d
     Instagram: 'https://instagram.com/example',
     X: 'https://x.com/example',
     YouTube: 'https://youtube.com/@example',
+    Facebook: 'https://www.facebook.com/example',
+    TikTok: 'https://www.tiktok.com/@example',
   };
   for (const [name, url] of Object.entries(socials)) {
     const field = page.getByLabel(name + ' URL', { exact: true });
-    await expect(field).toHaveValue('');
+    await expect(field).toHaveValue(
+      name === 'Instagram' ? seed.profile.instagram! : '',
+    );
     await field.fill(url);
   }
   await page.getByLabel('Display name').fill('New display');
