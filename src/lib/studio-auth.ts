@@ -6,13 +6,34 @@ import {
   randomBytes,
   timingSafeEqual,
 } from 'node:crypto';
-import { cookies } from 'next/headers';
+import { TOTP } from 'otpauth';
+import { cookies, headers } from 'next/headers';
 import { canPersist, database } from './store';
 
 const cookieName = 'sw_studio';
 const lifetime = 8 * 60 * 60;
-const secret = process.env.STUDIO_PASSWORD ?? '';
-export const configured = canPersist && secret.length >= 20;
+const seed = process.env.STUDIO_TOTP_SECRET?.trim().toUpperCase() ?? '';
+const otp = /^[A-Z2-7]{32}$/.test(seed)
+  ? new TOTP({ secret: seed, period: 30, digits: 6 })
+  : null;
+const password = process.env.STUDIO_PASSWORD ?? '';
+const secret = otp ? seed : password;
+const localTest =
+  !seed &&
+  process.env.STUDIO_LOCAL_TEST === 'true' &&
+  password.length >= 20 &&
+  !process.env.VERCEL &&
+  !process.env.AWS_LAMBDA_FUNCTION_NAME &&
+  (!process.env.PORTFOLIO_DATABASE_URL ||
+    process.env.PORTFOLIO_DATABASE_URL.startsWith('file:'));
+export async function loginMode() {
+  if (!canPersist) return null;
+  if (otp) return 'otp';
+  const host = (await headers()).get('host') ?? '';
+  return localTest && /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(host)
+    ? 'password'
+    : null;
+}
 
 function tokenId(token: string) {
   return createHmac('sha256', secret).update(token).digest('hex');
@@ -20,7 +41,8 @@ function tokenId(token: string) {
 
 export async function signedIn() {
   const token = (await cookies()).get(cookieName)?.value;
-  if (!configured || !token || !/^[\w-]{43}$/.test(token)) return false;
+  if (!token || !(await loginMode()) || !/^[\w-]{43}$/.test(token))
+    return false;
   const db = await database();
   const session = await db.execute({
     sql: 'SELECT id FROM studio_sessions WHERE id=? AND expires>?',
@@ -37,16 +59,14 @@ export function sameOrigin(request: Request) {
     const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
     return (
       url.host === request.headers.get('host') &&
-      (url.protocol === 'https:' ||
-        (url.protocol === 'http:' &&
-          (loopback || process.env.NODE_ENV === 'development')))
+      (url.protocol === 'https:' || (url.protocol === 'http:' && loopback))
     );
   } catch {
     return false;
   }
 }
 
-export async function signIn(password: string, secure: boolean) {
+export async function signIn(value: string, secure: boolean) {
   const db = await database();
   const minute = Math.floor(Date.now() / 60000);
   const operations = await db.batch(
@@ -66,7 +86,20 @@ export async function signIn(password: string, secure: boolean) {
   );
   if (Number(operations[2].rows[0].attempts) > 12) return 429;
   const hash = (value: string) => createHash('sha256').update(value).digest();
-  if (!configured || !timingSafeEqual(hash(password), hash(secret))) return 401;
+  const mode = await loginMode();
+  if (!mode) return 401;
+  if (otp) {
+    const now = Date.now();
+    if (!/^\d{6}$/.test(value)) return 401;
+    const delta = otp.validate({ token: value, timestamp: now, window: 1 });
+    if (delta === null) return 401;
+    // A single conditional write consumes this time step across all instances.
+    const used = await db.execute({
+      sql: 'INSERT INTO studio_codes (key_id,counter) VALUES (?,?) ON CONFLICT(key_id) DO UPDATE SET counter=excluded.counter WHERE studio_codes.counter<excluded.counter',
+      args: [tokenId('otp-counter'), Math.floor(now / 30000) + delta],
+    });
+    if (used.rowsAffected !== 1) return 401;
+  } else if (!timingSafeEqual(hash(value), hash(password))) return 401;
   const token = randomBytes(32).toString('base64url');
   await db.execute({
     sql: 'INSERT INTO studio_sessions(id,expires) VALUES(?,?)',
@@ -85,7 +118,7 @@ export async function signIn(password: string, secure: boolean) {
 export async function signOut() {
   const jar = await cookies();
   const token = jar.get(cookieName)?.value;
-  if (token && configured) {
+  if (token && (await loginMode())) {
     const db = await database();
     await db.execute({
       sql: 'DELETE FROM studio_sessions WHERE id=?',

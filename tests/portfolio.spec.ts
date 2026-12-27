@@ -207,9 +207,17 @@ test('downloads a PDF from the menu and exposes sound, motion and display contro
     (await readFile(await download.path())).subarray(0, 5).toString(),
   ).toBe('%PDF-');
   await page.getByRole('button', { name: 'Expand display' }).click();
-  await expectFullScreenMenu(page);
+  await expect(page.locator('.companion')).toHaveAttribute(
+    'data-perch',
+    'monitor',
+  );
+  await expect(menu(page)).toBeVisible();
   await page.getByRole('button', { name: 'Restore display' }).click();
   await expect(main(page)).toHaveAttribute('data-expanded', 'false');
+  await expect(page.locator('.companion')).toHaveAttribute(
+    'data-perch',
+    'desk',
+  );
 });
 
 test('the upper-right simplified view opens a full-screen menu and persists until restored', async ({
@@ -538,4 +546,20 @@ test.describe('without JavaScript', () => {
     ).toBeVisible();
     await expectStaticProjectArt(page);
   });
+});
+
+test('keyboard focus wins over a parked pointer and LinkedIn opens the profile', async ({
+  page,
+}) => {
+  await openScene(page);
+  const links = menu(page).locator('a');
+  await links.first().hover();
+  await page.keyboard.press('ArrowDown');
+  await expect(links.nth(1)).toBeFocused();
+  await expect(links.first().locator('.pointer')).toHaveCSS('opacity', '0');
+  await expect(links.nth(1).locator('.pointer')).toHaveCSS('opacity', '1');
+  const url = 'https://linkedin.com/in/stefanowiryana';
+  await page.route(url, (route) => route.fulfill({ body: 'profile' }));
+  await page.getByRole('link', { name: 'LinkedIn' }).click();
+  await expect(page).toHaveURL(url);
 });

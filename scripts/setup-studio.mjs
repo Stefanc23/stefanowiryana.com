@@ -8,7 +8,19 @@ const env = await readFile(filename, 'utf8').catch((error) => {
   throw error;
 });
 
+if (parseEnv(env).STUDIO_TOTP_SECRET || process.env.STUDIO_TOTP_SECRET) {
+  console.log('Studio uses an authenticator. Local password setup skipped.');
+  process.exit(0);
+}
 const current = process.env.STUDIO_PASSWORD || parseEnv(env).STUDIO_PASSWORD;
+const enable =
+  parseEnv(env).STUDIO_LOCAL_TEST === undefined
+    ? '\nSTUDIO_LOCAL_TEST=true\n'
+    : '';
+if (current && enable) {
+  await writeFile(filename, env + enable, { mode: 0o600 });
+  await chmod(filename, 0o600);
+}
 if (current) {
   console.log(
     current.length < 20
@@ -23,7 +35,7 @@ if (current) {
   );
   await writeFile(
     filename,
-    base.trimEnd() + '\nSTUDIO_PASSWORD=' + password + '\n',
+    base.trimEnd() + enable + '\nSTUDIO_PASSWORD=' + password + '\n',
     { mode: 0o600 },
   );
   await chmod(filename, 0o600);

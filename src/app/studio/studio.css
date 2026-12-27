@@ -803,3 +803,85 @@ html:has(.editor-dialog[open]) {
 .resume-item .edit-fields {
   padding: 10px 0;
 }
+.otp-input {
+  letter-spacing: 0.34em;
+  font-variant-numeric: tabular-nums;
+}
+.live-resume {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 15px;
+  border-radius: 15px;
+  background: #171b20;
+  border: 1px solid #ffffff20;
+}
+.live-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+}
+.live-heading h2 {
+  font-size: 16px;
+  white-space: nowrap;
+}
+.live-heading small {
+  color: #bbc6c9;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.live-resume .pdf-body {
+  padding: 4px;
+}
+.live-resume .pdf-actions {
+  margin-top: 0;
+}
+.live-resume .pdf-actions .action {
+  font-size: 13px;
+}
+@media (min-width: 901px) {
+  .editor-layout[data-builder='true'] {
+    width: min(96%, 1750px);
+    grid-template-columns: clamp(162px, 14vw, 210px) minmax(0, 1fr) minmax(
+        0,
+        1fr
+      );
+    column-gap: clamp(16px, 2vw, 38px);
+    padding-top: 28px;
+  }
+  .live-resume {
+    position: sticky;
+    top: calc(var(--bar) + 20px);
+    grid-column: 3;
+    grid-row: 1/3;
+    max-height: calc(100dvh - var(--bar) - 40px);
+  }
+  .editor-layout[data-builder='true'] .studio-tools {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .editor-layout[data-builder='true'] .editor-main {
+    container-type: inline-size;
+  }
+  @container (max-width:525px) {
+    .template-picker,
+    .trio {
+      grid-template-columns: 1fr;
+    }
+    .editor-heading {
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .edit-group {
+      padding: 16px;
+    }
+  }
+}
+@media (max-width: 900px) {
+  .live-resume {
+    grid-column: 2;
+    grid-row: 3;
+  }
+}

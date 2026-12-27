@@ -22,6 +22,7 @@ import type { EditorState } from '@/lib/store';
 import { CareerEditor, ProfileEditor, ProjectsEditor } from './ContentEditor';
 import { Confirm, type Uploader } from './Fields';
 import { PdfPreview, type Preview } from './PdfPreview';
+import { LiveResume } from './LiveResume';
 import { ResumeEditor } from './ResumeEditor';
 
 const sections = {
@@ -272,7 +273,7 @@ export function Studio({ initial }: { initial: EditorState }) {
           </button>
         </div>
       )}
-      <div className="editor-layout">
+      <div className="editor-layout" data-builder={tab === 'resume'}>
         <nav className="editor-nav" aria-label="Content">
           {(Object.keys(sections) as Tab[]).map((key) => {
             const { icon: Icon, label } = sections[key];
@@ -316,6 +317,7 @@ export function Studio({ initial }: { initial: EditorState }) {
             )}
           </fieldset>
         </div>
+        {tab === 'resume' && <LiveResume data={data} />}
         <aside className="studio-tools">
           <a href="/" target="_blank" rel="noreferrer">
             <ArrowUpRight />

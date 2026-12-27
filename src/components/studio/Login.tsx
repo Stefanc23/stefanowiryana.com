@@ -6,23 +6,24 @@ import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 
 export function Login({
-  configured,
+  mode,
   persistent,
 }: {
-  configured: boolean;
+  mode: 'otp' | 'password' | null;
   persistent: boolean;
 }) {
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   async function login(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const password = new FormData(event.currentTarget).get('password');
+    if (!mode) return;
+    const value = new FormData(event.currentTarget).get(mode);
     setBusy(true);
     try {
       const result = await fetch('/api/studio/session', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ password }),
+        body: JSON.stringify({ [mode]: value }),
       });
       if (result.ok) {
         window.location.reload();
@@ -39,17 +40,39 @@ export function Login({
       <div className="login-box">
         <Image src="/logo.png" width={74} height={74} alt="SW" />
         <h1>Portfolio Studio</h1>
-        {configured ? (
+        {mode ? (
           <form onSubmit={login}>
-            <label>
-              Editor password
-              <input
-                type="password"
-                autoComplete="current-password"
-                name="password"
-                required
-              />
-            </label>
+            {mode === 'otp' ? (
+              <>
+                <p>Enter the six-digit code from your authenticator app.</p>
+                <label>
+                  Authenticator code
+                  <input
+                    className="otp-input"
+                    name="otp"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    pattern="[0-9]{6}"
+                    maxLength={6}
+                    placeholder="000000"
+                    required
+                  />
+                </label>
+              </>
+            ) : (
+              <>
+                <small>Local test access</small>
+                <label>
+                  Editor password
+                  <input
+                    type="password"
+                    autoComplete="current-password"
+                    name="password"
+                    required
+                  />
+                </label>
+              </>
+            )}
             {message && (
               <p className="form-error" role="alert">
                 {message}
@@ -63,7 +86,7 @@ export function Login({
         ) : (
           <p>
             {persistent
-              ? 'Set STUDIO_PASSWORD to a private value of at least 20 characters. On your computer, run yarn studio:setup and restart Next.js.'
+              ? 'Sign-in is unavailable. Configure an authenticator for Studio on the server.'
               : 'Connect a persistent libSQL database to enable Studio on this host.'}
           </p>
         )}

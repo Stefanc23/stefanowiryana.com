@@ -13,6 +13,13 @@ export function PdfPreview({
   file: Preview;
   onClose: () => void;
 }) {
+  return (
+    <Modal title="Résumé preview" onClose={onClose} wide>
+      <PdfPages file={file} />
+    </Modal>
+  );
+}
+export function PdfPages({ file }: { file: Preview }) {
   const [document, setDocument] = useState<PDFDocumentProxy>();
   const [page, setPage] = useState(1);
   const [failed, setFailed] = useState(false);
@@ -30,7 +37,11 @@ export function PdfPreview({
         void task.destroy();
       };
       const doc = await task.promise;
-      if (!cancelled) setDocument(doc);
+      if (!cancelled) {
+        setFailed(false);
+        setPage((p) => Math.min(p, doc.numPages));
+        setDocument(doc);
+      }
     };
     load().catch(() => {
       if (!cancelled) setFailed(true);
@@ -67,7 +78,7 @@ export function PdfPreview({
   }, [document, page]);
 
   return (
-    <Modal title="Résumé preview" onClose={onClose} wide>
+    <>
       <div className="pdf-body">
         {failed ? (
           <p>
@@ -110,6 +121,6 @@ export function PdfPreview({
           Download PDF
         </a>
       </div>
-    </Modal>
+    </>
   );
 }

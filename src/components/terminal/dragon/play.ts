@@ -36,6 +36,40 @@ export async function play(
     pet = 0;
   let variant = Math.random();
   let disposed = false;
+  let focused = false;
+  let flight = 1;
+  let cursor: { x: number; y: number } | undefined;
+  let eyesX = 0,
+    eyesY = 0,
+    headX = 0,
+    headY = 0;
+  function track(e: PointerEvent) {
+    if (e.pointerType === 'touch' || !stage.desk || stopped()) return;
+    cursor = { x: e.clientX, y: e.clientY };
+    request();
+  }
+  function relax() {
+    cursor = undefined;
+    request();
+  }
+  function follow(dt: number) {
+    const seated =
+      stage.desk && flight === 1 && (!awake || focused) && lastPoint;
+    const target = seated && cursor;
+    const x = target ? Math.tanh((target.x - seated.x - 18) / 300) : 0;
+    const y = target ? Math.tanh((target.y - seated.y + 118) / 240) : 0;
+    const ease = (a: number, b: number, speed: number) =>
+      a + (b - a) * (1 - Math.exp(-speed * dt));
+    eyesX = ease(eyesX, x, 24);
+    eyesY = ease(eyesY, y, 24);
+    headX = ease(headX, x, 8);
+    headY = ease(headY, y, 8);
+    return Math.abs(x - headX) + Math.abs(y - headY) > 0.002;
+  }
+  let lastPoint: { x: number; y: number } | undefined;
+  let start: { x: number; y: number } | undefined;
+  let startTail = 0;
+  let lastTail = 0;
   const stopped = () => paused || reduced.matches;
   const shadow = layer.querySelector<HTMLElement>('.dragon-shadow')!;
   const contacts = shadow.querySelectorAll('i');
@@ -50,7 +84,57 @@ export async function play(
     if (layer.dataset.state !== state) layer.dataset.state = state;
   };
   function paint() {
-    const p = pose(stage, progress, time, affection, variant, attention);
+    const perched = focused && stage.desk;
+    const p = pose(
+      stage,
+      perched ? 0 : progress,
+      time,
+      affection,
+      variant,
+      attention,
+    );
+    const bounds = host.getBoundingClientRect();
+    if (perched) {
+      p.x = host.clientWidth * 0.338;
+      p.floor = host.clientHeight * 0.19;
+      p.motion.tail = 1;
+      p.motion.life = affection;
+    }
+    if (flight < 1 && start && stage.desk) {
+      const t = flight * flight * (3 - 2 * flight);
+      const air = Math.sin(Math.PI * flight);
+      p.x += (start.x - bounds.left - p.x) * (1 - t);
+      p.floor += (start.y - bounds.top - p.floor) * (1 - t);
+      p.lift = air * (focused ? 1.14 : 0.78);
+      p.motion.air = air;
+      p.motion.tail = startTail * (1 - t) + p.motion.tail * t;
+      p.motion.spread = 0.74 * air;
+      p.motion.flutter = air * Math.sin(4 * Math.PI * flight);
+      p.motion.active = air;
+      p.motion.nod = air * (focused ? 0.74 : -0.7);
+      p.yaw = (focused ? 0.42 : -0.72) * air;
+    }
+    layer.dataset.perch =
+      flight < 1
+        ? 'jump'
+        : perched
+          ? 'monitor'
+          : stage.desk
+            ? 'desk'
+            : 'device';
+    lastPoint = {
+      x: bounds.left + p.x,
+      y: bounds.top + p.floor - p.scale * p.lift,
+    };
+    lastTail = p.motion.tail;
+    if (!stopped() && stage.desk) {
+      const weight = 1 - affection;
+      p.motion.gazeX = eyesX * weight;
+      p.motion.gazeY = eyesY * weight;
+      p.motion.look += weight * (headX < 0 ? 0.47 : 0.245) * headX;
+      p.motion.nod -= weight * 1.32 * headY;
+      p.motion.tilt -= weight * 0.047 * headX;
+    }
     const { scale, x, floor, lift } = p;
     const y = floor - scale * lift;
     const size = Math.round(7.3 * scale * 100) / 100;
@@ -66,9 +150,11 @@ export async function play(
     button.style.transform =
       'translate3d(' + (center - width / 2) + 'px,' + (y - height) + 'px,0)';
     shadow.style.fontSize = scale + 'px';
-    shadow.style.height = (stage.desk ? 0.44 : 0.155) + 'em';
+    shadow.style.height = (stage.desk && !perched ? 0.44 : 0.155) + 'em';
     shadow.style.opacity = String(
-      1 - p.motion.air * (stage.desk ? 1 : 0.7) - 0.32 * p.motion.pivot,
+      flight < 1
+        ? 0
+        : 1 - p.motion.air * (stage.desk ? 1 : 0.7) - 0.32 * p.motion.pivot,
     );
     shadow.style.transform =
       'translate3d(' + x + 'px,' + floor + 'px,0) translate(-50%,-45%)';
@@ -103,7 +189,8 @@ export async function play(
     frame = requestAnimationFrame(draw);
   }
   function schedule() {
-    if (wait || disposed || awake || stopped() || document.hidden) return;
+    if (focused || wait || disposed || awake || stopped() || document.hidden)
+      return;
     wait = window.setTimeout(
       () => {
         wait = 0;
@@ -129,9 +216,10 @@ export async function play(
     }
     last = now;
     const dt = Math.min(0.18, delta);
+    flight = stopped() || !stage.desk ? 1 : unit(flight + dt / 0.79);
     if (!stopped()) {
       time += dt;
-      if (awake) {
+      if (awake && !focused) {
         // Slow to a stop for a stroke, then ease back into the current step.
         progress += dt * (jumping(progress) ? 1 : 1 - unit(affection * 1.8));
         if (progress >= duration) {
@@ -145,6 +233,7 @@ export async function play(
       affection += (target - affection) * (1 - Math.exp(-dt * 12));
       attention += ((hovering ? 1 : 0) - attention) * (1 - Math.exp(-dt * 9));
     }
+    const watching = follow(dt);
     try {
       paint();
     } catch (error) {
@@ -155,7 +244,10 @@ export async function play(
     }
     if (
       !stopped() &&
-      (awake ||
+      (watching ||
+        flight < 1 ||
+        (awake && !focused) ||
+        pet > 0 ||
         affection > 0.005 ||
         Math.abs(attention - (hovering ? 1 : 0)) > 0.01)
     )
@@ -197,6 +289,12 @@ export async function play(
     }
   }
   function touch() {
+    if (focused && !stopped()) {
+      pet = 1.55;
+      spark();
+      request();
+      return;
+    }
     if (stopped()) {
       if (awake && affection > 0.9) {
         progress = affection = pet = 0;
@@ -259,6 +357,9 @@ export async function play(
   observer.observe(host);
   const toggle = host.parentElement?.querySelector('.view-preference');
   if (toggle) observer.observe(toggle);
+  window.addEventListener('pointermove', track, { passive: true });
+  document.addEventListener('pointerleave', relax);
+  window.addEventListener('blur', relax);
   window.addEventListener('resize', resize);
   document.addEventListener('visibilitychange', restart);
   reduced.addEventListener('change', restart);
@@ -274,6 +375,16 @@ export async function play(
   restart();
 
   return {
+    focus(value: boolean) {
+      if (value === focused) return;
+      focused = value;
+      start = lastPoint;
+      startTail = lastTail;
+      flight = start && stage.desk && !stopped() ? 0 : 1;
+      progress = pet = affection = 0;
+      awake = value;
+      restart();
+    },
     pause(value: boolean) {
       paused = value;
       restart();
@@ -282,6 +393,9 @@ export async function play(
       disposed = true;
       clear();
       observer.disconnect();
+      window.removeEventListener('pointermove', track);
+      document.removeEventListener('pointerleave', relax);
+      window.removeEventListener('blur', relax);
       window.removeEventListener('resize', resize);
       document.removeEventListener('visibilitychange', restart);
       reduced.removeEventListener('change', restart);

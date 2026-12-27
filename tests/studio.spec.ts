@@ -326,3 +326,22 @@ test('the résumé builder prefills editable content and generates each layout p
     seed.career[0].summary,
   );
 });
+
+test('live preview updates the draft PDF beside the editor', async ({
+  page,
+}) => {
+  await signIn(page);
+  await page.getByRole('button', { name: 'Résumé', exact: true }).click();
+  const preview = page.getByLabel('Live résumé preview');
+  await expect(preview.locator('canvas')).toBeVisible({ timeout: 15000 });
+  const before = await preview.getByText('Download PDF').getAttribute('href');
+  await page.getByLabel('Name on résumé').fill('Preview only');
+  await expect(preview.getByText('Download PDF')).not.toHaveAttribute(
+    'href',
+    before!,
+  );
+  const download = page.waitForEvent('download');
+  await preview.getByText('Download PDF').click();
+  const pages = await readPdf(await readFile(await (await download).path()));
+  expect(pages[0].text).toContain('Preview only');
+});

@@ -3,12 +3,23 @@ import { Graphics } from './scene-mode';
 
 type Player = Awaited<ReturnType<typeof import('./dragon/play').play>>;
 
-export function Emberwing({ paused }: { paused: boolean }) {
+export function Emberwing({
+  paused,
+  focused,
+}: {
+  paused: boolean;
+  focused: boolean;
+}) {
   const { enabled, failed } = useContext(Graphics);
   const layer = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const state = useRef<Player>(undefined);
+  const focus = useRef(focused);
+  useEffect(() => {
+    focus.current = focused;
+    state.current?.focus(focused);
+  }, [focused]);
   const freeze = useRef(paused);
   useEffect(() => {
     freeze.current = paused;
@@ -41,6 +52,7 @@ export function Emberwing({ paused }: { paused: boolean }) {
         }
         state.current = player;
         player?.pause(freeze.current);
+        player?.focus(focus.current);
       })
       .catch((error) => {
         if (process.env.NODE_ENV === 'development')

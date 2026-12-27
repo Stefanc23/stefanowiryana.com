@@ -34,6 +34,7 @@ async function connect() {
       )`,
         `CREATE TABLE IF NOT EXISTS media (id TEXT PRIMARY KEY, bytes BLOB NOT NULL)`,
         `CREATE TABLE IF NOT EXISTS studio_sessions (id TEXT PRIMARY KEY, expires INTEGER NOT NULL)`,
+        `CREATE TABLE IF NOT EXISTS studio_codes (key_id TEXT PRIMARY KEY, counter INTEGER NOT NULL)`,
         `CREATE TABLE IF NOT EXISTS studio_attempts (minute INTEGER PRIMARY KEY, attempts INTEGER NOT NULL)`,
         {
           sql: 'INSERT OR IGNORE INTO portfolio(id,published,draft) VALUES(1,?,?)',

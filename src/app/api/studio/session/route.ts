@@ -1,5 +1,5 @@
 import {
-  configured,
+  loginMode,
   failure,
   readJson,
   sameOrigin,
@@ -9,23 +9,28 @@ import {
 
 export async function POST(request: Request) {
   if (!sameOrigin(request)) return failure('Invalid origin.', 403);
-  if (!configured) return failure('Studio is not configured.', 503);
+  const mode = await loginMode();
+  if (!mode) return failure('Studio is not configured.', 503);
   const body = await readJson(request, 2048);
-  if (
-    !body ||
-    typeof body !== 'object' ||
-    !('password' in body) ||
-    typeof body.password !== 'string'
-  ) {
-    return failure('Enter your password.', 400);
-  }
+  const credential =
+    body && typeof body === 'object'
+      ? (body as Record<string, unknown>)[mode]
+      : null;
+  if (typeof credential !== 'string')
+    return failure('Enter your sign-in credential.', 400);
   const status = await signIn(
-    body.password,
+    credential,
     request.headers.get('origin')!.startsWith('https://'),
   );
   if (status === 429)
     return failure('Too many attempts. Try again in a minute.', 429);
-  if (status !== 200) return failure('The password is incorrect.', 401);
+  if (status !== 200)
+    return failure(
+      mode === 'otp'
+        ? 'Invalid or already used code. Try a new code.'
+        : 'The password is incorrect.',
+      401,
+    );
   return Response.json({ ok: true });
 }
 

@@ -172,11 +172,13 @@
     opacity 0.2s,
     transform 0.18s;
 }
-.menu a:is(:hover, :focus-visible),
+.menu :is(a:focus-visible),
+.menu:not(:has(a:focus-visible)) a:hover,
 .menu:not(:has(a:hover, a:focus-visible)) a:first-child {
   color: var(--orange);
 }
-.menu a:is(:hover, :focus-visible) svg,
+.menu a:focus-visible svg,
+.menu:not(:has(a:focus-visible)) a:hover svg,
 .menu:not(:has(a:hover, a:focus-visible)) a:first-child svg {
   opacity: 1;
   color: inherit;

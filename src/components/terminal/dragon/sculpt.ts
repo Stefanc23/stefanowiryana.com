@@ -45,6 +45,7 @@ const vertexShader = `
 const fragmentShader = `
   varying float coverage;
   uniform float profile;
+  uniform vec2 gaze;
   varying vec4 paint;
   varying vec2 tex;
   varying vec3 facing;
@@ -67,7 +68,12 @@ const fragmentShader = `
     vec3 n=normalize(facing);
     if(n.z<0.)n=-n;
     vec3 tint=pow(max(paint.rgb,vec3(0.)),vec3(.45454));
-    vec3 pic=texture2D(portrait,tex).rgb;
+    // The two iris meshes share the near eye's portrait coordinates.
+    // Counter the mirrored UV direction and keep the lid rims stationary.
+    vec2 iris=(tex*1254.-vec2(644.,425.))/vec2(34.,26.);
+    float pupil=1.-smoothstep(.48,1.,length(iris));
+    vec2 offset=gaze*vec2(original.x>.57?-7.:7.,5.)*pupil;
+    vec3 pic=texture2D(portrait,tex-offset/1254.).rgb;
     float light=max(0.,dot(n,normalize(vec3(-.34,.82,.4))));
     float edge=pow(1.-clamp(n.z,0.,1.),2.9);
     vec3 key=vec3(1.,.616,.276);
@@ -138,6 +144,7 @@ export async function makeDragon(
   const uniforms = {
     portrait: { value: portrait },
     profile: { value: 0 },
+    gaze: { value: [0, 0] },
     glow: { value: 0 },
     warmth: { value: 0 },
     lamp: { value: 1 },
@@ -186,6 +193,8 @@ export async function makeDragon(
       uniforms.sun.value = state.desk ? 1 - 2 * along : -0.82;
       uniforms.glow.value = state.life;
       uniforms.profile.value = state.profile;
+      uniforms.gaze.value[0] = state.gazeX;
+      uniforms.gaze.value[1] = state.gazeY;
       uniforms.warmth.value = state.fond;
       uniforms.clock.value = state.time;
       uniforms.lift.value = state.air;

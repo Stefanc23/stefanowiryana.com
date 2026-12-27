@@ -280,7 +280,9 @@ export function Terminal({ content }: { content: ScreenContent }) {
           {!view.simple && (
             <Study paused={paused || Boolean(panel) || expanded} />
           )}
-          {!panel && !expanded && <Emberwing paused={paused} />}
+          {!view.simple && (
+            <Emberwing focused={Boolean(panel) || expanded} paused={paused} />
+          )}
           <div className="screen" ref={screen}>
             {!panel && <Silk paused={paused} />}
             {!expanded && !panel && (

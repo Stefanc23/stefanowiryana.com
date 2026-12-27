@@ -83,3 +83,23 @@ img {
   margin-block: 20px;
   font: 400 clamp(2rem, 7vw, 6rem)/1 var(--display);
 }
+@media (any-pointer: fine) and (forced-colors: none) {
+  .terminal {
+    cursor:
+      url('/cursors/quill.svg') 3 3,
+      auto;
+  }
+  .terminal :is(button:enabled, a[href], summary) {
+    cursor:
+      url('/cursors/touch.svg') 12 4,
+      pointer;
+  }
+  .terminal .model:enabled {
+    cursor:
+      url('/cursors/turn.svg') 16 16,
+      grab;
+  }
+  .terminal :is(.pet, .model):enabled:active {
+    cursor: grabbing;
+  }
+}

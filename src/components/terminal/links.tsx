@@ -58,7 +58,14 @@ export function Contacts({
       url: profile.email && 'mailto:' + profile.email,
       Icon: Mail,
     },
-    { label: 'LinkedIn', url: profile.linkedin, Icon: LinkedIn },
+    {
+      label: 'LinkedIn',
+      url: profile.linkedin.replace(
+        /^https:\/\/(?:www\.)?linkedin\.com\/in\/stefanowiryana\/?$/i,
+        'https://linkedin.com/in/stefanowiryana',
+      ),
+      Icon: LinkedIn,
+    },
     { label: 'GitHub', url: profile.github, Icon: GitHub },
   ].filter((link) => link.url);
   if (!contacts.length) return null;
@@ -72,7 +79,7 @@ export function Contacts({
             full && label === 'Email' ? 'Email ' + profile.email : label
           }
           title={label === 'Email' ? profile.email : label}
-          target={label === 'Email' ? undefined : '_blank'}
+          target={label === 'GitHub' ? '_blank' : undefined}
           rel="noreferrer"
         >
           <Icon aria-hidden />

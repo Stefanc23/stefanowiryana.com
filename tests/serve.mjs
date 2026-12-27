@@ -20,6 +20,8 @@ const child = spawn(
       ...process.env,
       VERCEL: '',
       AWS_LAMBDA_FUNCTION_NAME: '',
+      STUDIO_LOCAL_TEST: 'true',
+      STUDIO_TOTP_SECRET: process.env.PORTFOLIO_TEST_TOTP || '',
       STUDIO_PASSWORD: process.env.PORTFOLIO_TEST_PASSWORD,
       PORTFOLIO_DATABASE_URL: 'file:' + join(directory, 'test.db'),
       PORTFOLIO_DATABASE_TOKEN: '',

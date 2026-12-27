@@ -107,6 +107,8 @@ export function pose(
   const glance = (0.595 * right - 1.12 * left) * (1 - 0.72 * fond);
   const pivot = arch(8.55, 9.27, t) + arch(10.79, 11.73, t);
   const motion = {
+    gazeX: 0,
+    gazeY: 0,
     time: seconds,
     life,
     desk,
