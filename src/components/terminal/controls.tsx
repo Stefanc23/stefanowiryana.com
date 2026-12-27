@@ -62,7 +62,7 @@ function createRoom(mix: Mix) {
       source.loopStart = buffer.duration > 22.82 ? 1105 / 48000 : 0;
       source.loopEnd = source.loopStart + 22.8;
       gain.gain.setValueAtTime(0, context.currentTime);
-      gain.gain.linearRampToValueAtTime(level, context.currentTime + 1.2);
+      gain.gain.linearRampToValueAtTime(level, context.currentTime + 0.25);
     } else gain.gain.value = level;
     source.connect(gain).connect(source.loop ? ambience : effects);
     playing.get(cue)?.stop();
@@ -103,6 +103,7 @@ function createRoom(mix: Mix) {
 export function useRoomSound() {
   const room = useRef<ReturnType<typeof createRoom> | null>(null);
   const [mix, setMix] = useState(defaults);
+  const [activeSound, setActiveSound] = useState(false);
   const [failed, setFailed] = useState(false);
   const start = useCallback(async (value: Mix) => {
     if (room.current) return;
@@ -111,12 +112,14 @@ export function useRoomSound() {
     try {
       active = createRoom(value);
       room.current = active;
+      setActiveSound(true);
       await active.start();
     } catch {
       if (active && room.current !== active) return;
       active?.close();
       room.current = null;
       setMix((old) => ({ ...old, enabled: false }));
+      setActiveSound(false);
       setFailed(true);
     }
   }, []);
@@ -144,7 +147,14 @@ export function useRoomSound() {
   useEffect(() => {
     if (!mix.enabled || room.current) return;
     // Browsers may require a fresh gesture after navigation.
-    const resume = () => void start(mix);
+    const resume = (event: Event) => {
+      if (
+        event.target instanceof Element &&
+        event.target.closest('.sound-mixer')
+      )
+        return;
+      void start(mix);
+    };
     window.addEventListener('pointerdown', resume, true);
     window.addEventListener('keydown', resume, true);
     return () => {
@@ -160,6 +170,7 @@ export function useRoomSound() {
       /* Private browsing. */
     }
     if (!value.enabled) {
+      setActiveSound(false);
       room.current?.close();
       room.current = null;
     } else if (room.current) room.current.adjust(value);
@@ -170,11 +181,25 @@ export function useRoomSound() {
   }, []);
   return {
     mix,
-    enabled: mix.enabled,
+    enabled: activeSound,
     failed,
     play,
-    toggle: () => update({ ...mix, enabled: !mix.enabled }),
+    toggle: () =>
+      update({
+        ...mix,
+        enabled: !activeSound,
+        ...(!activeSound && !mix.ambience && !mix.effects
+          ? { ambience: defaults.ambience, effects: defaults.effects }
+          : {}),
+      }),
     adjust: (channel: 'ambience' | 'effects', level: number) =>
-      update({ ...mix, [channel]: level }),
+      update({
+        ...mix,
+        [channel]: level,
+        enabled:
+          level > 0 ||
+          (activeSound &&
+            mix[channel === 'effects' ? 'ambience' : 'effects'] > 0),
+      }),
   };
 }
