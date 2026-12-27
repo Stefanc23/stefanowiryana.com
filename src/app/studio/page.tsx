@@ -1,3 +1,4 @@
+import { sandbox } from '@/lib/database';
 import { Studio } from '@/components/studio/Studio';
 import { Login } from '@/components/studio/Login';
 import { canRotate, loginMode, signedIn } from '@/lib/studio-auth';
@@ -10,6 +11,7 @@ export default async function StudioHome() {
     return <Login mode={await loginMode()} persistent={canPersist} />;
   return (
     <Studio
+      localSession={sandbox}
       security={
         (await loginMode()) === 'password'
           ? 'local'

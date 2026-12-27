@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import sharp from 'sharp';
 import { failure, guard, readBytes } from '@/lib/studio-auth';
-import { database } from '@/lib/store';
+import { saveMedia } from '@/lib/store';
 
 export async function POST(request: Request) {
   const denied = await guard(request);
@@ -30,10 +30,6 @@ export async function POST(request: Request) {
     );
   }
   const id = createHash('sha256').update(webp).digest('hex');
-  const db = await database();
-  await db.execute({
-    sql: 'INSERT OR IGNORE INTO media (id,bytes) VALUES (?,?)',
-    args: [id, webp],
-  });
+  await saveMedia(id, webp);
   return Response.json({ url: '/media/' + id });
 }

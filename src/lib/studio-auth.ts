@@ -10,7 +10,8 @@ import {
 } from 'node:crypto';
 import { TOTP } from 'otpauth';
 import { cookies, headers } from 'next/headers';
-import { canPersist, database } from './store';
+import { canPersist, database, sandbox } from './database';
+import { initialContent } from './baseline';
 
 const cookieName = 'sw_studio';
 const lifetime = 8 * 60 * 60;
@@ -88,16 +89,21 @@ function tokenId(token: string, secret: string) {
 }
 
 export async function signedIn() {
+  return Boolean(await sessionId());
+}
+export async function sessionId() {
   const token = (await cookies()).get(cookieName)?.value;
   if (!token || !/^[\w-]{43}$/.test(token)) return false;
   const auth = await credential();
   if (!auth) return false;
   const db = await database();
   const session = await db.execute({
-    sql: 'SELECT id FROM studio_sessions WHERE id=? AND expires>?',
+    sql: sandbox
+      ? 'SELECT id FROM studio_sessions JOIN local_portfolio USING(id) WHERE id=? AND expires>?'
+      : 'SELECT id FROM studio_sessions WHERE id=? AND expires>?',
     args: [tokenId(token, auth.secret), Date.now()],
   });
-  return session.rows.length === 1;
+  return session.rows[0]?.id as string | undefined;
 }
 
 export function sameOrigin(request: Request) {
@@ -205,15 +211,23 @@ export async function signIn(value: string, secure: boolean) {
     if (!step || !(await db.execute(step)).rowsAffected) return 401;
   } else if (!timingSafeEqual(hash(value), hash(password))) return 401;
   const token = randomBytes(32).toString('base64url');
-  await db.execute({
-    sql: 'INSERT INTO studio_sessions(id,expires) VALUES(?,?)',
-    args: [tokenId(token, auth.secret), Date.now() + lifetime * 1000],
-  });
+  const id = tokenId(token, auth.secret);
+  const snapshot = sandbox ? await initialContent(id) : [];
+  await db.batch(
+    [
+      {
+        sql: 'INSERT INTO studio_sessions(id,expires) VALUES(?,?)',
+        args: [id, Date.now() + lifetime * 1000],
+      },
+      ...snapshot,
+    ],
+    'write',
+  );
   (await cookies()).set(cookieName, token, {
     httpOnly: true,
     secure,
     sameSite: 'strict',
-    maxAge: lifetime,
+    maxAge: sandbox ? undefined : lifetime,
     path: '/',
   });
   return 200;

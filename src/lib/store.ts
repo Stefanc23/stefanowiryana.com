@@ -1,62 +1,19 @@
 import 'server-only';
-
-import { createClient, type Client, type Row } from '@libsql/client';
-import { mkdir } from 'node:fs/promises';
+import type { Row } from '@libsql/client';
 import { connection } from 'next/server';
 import { cache } from 'react';
-
 import { portfolioSchema, type Portfolio } from './content';
 import { seed } from './seed';
+import { database, canPersist, sandbox } from './database';
+import { sessionId } from './studio-auth';
+import { baseline, baselineImage } from './baseline';
+export { canPersist } from './database';
 
-const url = process.env.PORTFOLIO_DATABASE_URL?.trim();
-const ephemeral = Boolean(
-  process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME,
-);
-export const canPersist =
-  !ephemeral || Boolean(url && !url.startsWith('file:'));
-
-async function connect() {
-  if (!canPersist)
-    throw new Error('Configure a persistent database for this deployment.');
-  if (!url) await mkdir('.portfolio', { recursive: true, mode: 0o700 });
-  const db = createClient({
-    url: url || 'file:.portfolio/content.db',
-    authToken: process.env.PORTFOLIO_DATABASE_TOKEN || undefined,
-  });
-  try {
-    const content = JSON.stringify(portfolioSchema.parse(seed));
-    await db.batch(
-      [
-        `CREATE TABLE IF NOT EXISTS portfolio (
-        id INTEGER PRIMARY KEY CHECK(id = 1), revision INTEGER NOT NULL DEFAULT 0,
-        published TEXT NOT NULL, draft TEXT NOT NULL, previous TEXT,
-        saved_at TEXT, published_at TEXT
-      )`,
-        `CREATE TABLE IF NOT EXISTS media (id TEXT PRIMARY KEY, bytes BLOB NOT NULL)`,
-        `CREATE TABLE IF NOT EXISTS studio_sessions (id TEXT PRIMARY KEY, expires INTEGER NOT NULL)`,
-        `CREATE TABLE IF NOT EXISTS studio_authenticator (id INTEGER PRIMARY KEY CHECK(id=1), encrypted TEXT NOT NULL)`,
-        `CREATE TABLE IF NOT EXISTS studio_codes (key_id TEXT PRIMARY KEY, counter INTEGER NOT NULL)`,
-        `CREATE TABLE IF NOT EXISTS studio_attempts (minute INTEGER PRIMARY KEY, attempts INTEGER NOT NULL)`,
-        {
-          sql: 'INSERT OR IGNORE INTO portfolio(id,published,draft) VALUES(1,?,?)',
-          args: [content, content],
-        },
-      ],
-      'write',
-    );
-    return db;
-  } catch (error) {
-    db.close();
-    throw error;
-  }
-}
-
-let pending: Promise<Client> | undefined;
-export function database() {
-  return (pending ??= connect().catch((error) => {
-    pending = undefined;
-    throw error;
-  }));
+async function scope() {
+  if (!sandbox) return { table: 'portfolio', id: 1 };
+  const id = await sessionId();
+  if (!id) throw new Error('Local Studio session expired');
+  return { table: 'local_portfolio', id };
 }
 
 function parse(input: unknown) {
@@ -67,12 +24,15 @@ export const publishedSnapshot = cache(async () => {
   await connection();
   if (!canPersist)
     return { data: portfolioSchema.parse(seed), publishedAt: null };
+  const id = sandbox ? await sessionId() : null;
+  if (!id) return baseline();
   const db = await database();
   const {
     rows: [row],
-  } = await db.execute(
-    'SELECT published, published_at FROM portfolio WHERE id=1',
-  );
+  } = await db.execute({
+    sql: 'SELECT published,published_at FROM local_portfolio WHERE id=?',
+    args: [id],
+  });
   return {
     data: parse(row.published),
     publishedAt: row.published_at as string | null,
@@ -85,22 +45,55 @@ export async function published() {
 
 export async function artwork(id: string) {
   if (!canPersist || !/^[a-f0-9]{64}$/.test(id)) return;
-  const path = '/media/' + id;
+  const session = sandbox ? await sessionId() : null;
+  if (!session) return baselineImage(id);
   const db = await database();
   const {
     rows: [row],
   } = await db.execute({
-    sql: `SELECT media.bytes,
-      json_extract(portfolio.published, '$.profile.photo') = ?
-      OR EXISTS (
-        SELECT 1 FROM json_each(portfolio.published, '$.projects')
-        WHERE json_extract(value, '$.image') = ?
-      ) AS visible
-      FROM media CROSS JOIN portfolio WHERE media.id=? AND portfolio.id=1`,
-    args: [path, path, id],
+    sql: 'SELECT bytes FROM local_media WHERE session=? AND id=?',
+    args: [session, id],
   });
-  if (row)
-    return { bytes: row.bytes as ArrayBuffer, visible: Boolean(row.visible) };
+  if (!row) return;
+  const { data } = await publishedSnapshot();
+  const path = '/media/' + id;
+  return {
+    bytes: row.bytes as ArrayBuffer,
+    visible:
+      data.profile.photo === path ||
+      data.projects.some((p) => p.image === path),
+  };
+}
+
+export async function saveMedia(id: string, bytes: Uint8Array) {
+  const scopeId = (await scope()).id;
+  const db = await database();
+  await db.execute(
+    sandbox
+      ? {
+          sql: 'INSERT OR IGNORE INTO local_media(session,id,bytes) SELECT id,?,? FROM studio_sessions WHERE id=?',
+          args: [id, bytes, scopeId],
+        }
+      : {
+          sql: 'INSERT OR IGNORE INTO media(id,bytes) VALUES(?,?)',
+          args: [id, bytes],
+        },
+  );
+}
+
+export async function hasMedia(ids: string[]) {
+  const scopeId = (await scope()).id;
+  const db = await database();
+  const { rows } = await db.execute({
+    sql:
+      'SELECT id FROM ' +
+      (sandbox ? 'local_media WHERE session=? AND ' : 'media WHERE ') +
+      'id IN (' +
+      ids.map(() => '?').join(',') +
+      ')',
+    args: sandbox ? [scopeId, ...ids] : ids,
+  });
+  return rows.length === ids.length;
 }
 
 export async function publishedArtwork(
@@ -125,12 +118,14 @@ function readEditorRow(row: Row) {
 }
 
 export async function editorState() {
+  const { table, id } = await scope();
   const db = await database();
   const {
     rows: [row],
-  } = await db.execute(
-    'SELECT ' + editorColumns + ' FROM portfolio WHERE id=1',
-  );
+  } = await db.execute({
+    sql: 'SELECT ' + editorColumns + ' FROM ' + table + ' WHERE id=?',
+    args: [id],
+  });
   return readEditorRow(row);
 }
 
@@ -142,6 +137,7 @@ export async function saveRevision(
   data?: Portfolio,
 ) {
   const db = await database();
+  const { table, id } = await scope();
   const now = new Date().toISOString();
   // Publish the exact version being reviewed. Restore never alters the live copy.
   const operation = {
@@ -163,11 +159,13 @@ export async function saveRevision(
     rows: [row],
   } = await db.execute({
     sql:
-      'UPDATE portfolio SET ' +
+      'UPDATE ' +
+      table +
+      ' SET ' +
       operation +
-      ', saved_at=?, revision=revision+1 WHERE id=1 AND revision=? RETURNING ' +
+      ', saved_at=?, revision=revision+1 WHERE id=? AND revision=? RETURNING ' +
       editorColumns,
-    args: [...args, now, revision],
+    args: [...args, now, id, revision],
   });
   if (row) return readEditorRow(row);
 }

@@ -1,3 +1,4 @@
+import { sandbox } from '@/lib/database';
 import { artwork } from '@/lib/store';
 import { signedIn } from '@/lib/studio-auth';
 
@@ -16,9 +17,10 @@ export async function GET(
   return new Response(image.bytes, {
     headers: {
       'Content-Type': 'image/webp',
-      'Cache-Control': image.visible
-        ? 'public, max-age=0, must-revalidate'
-        : 'private, no-store',
+      'Cache-Control':
+        !sandbox && image.visible
+          ? 'public, max-age=0, must-revalidate'
+          : 'private, no-store',
     },
   });
 }

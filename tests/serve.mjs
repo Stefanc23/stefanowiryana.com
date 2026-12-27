@@ -25,6 +25,8 @@ const child = spawn(
       STUDIO_PASSWORD: process.env.PORTFOLIO_TEST_PASSWORD,
       PORTFOLIO_DATABASE_URL: 'file:' + join(directory, 'test.db'),
       PORTFOLIO_DATABASE_TOKEN: '',
+      PORTFOLIO_SOURCE_URL: process.env.PORTFOLIO_TEST_SOURCE || '',
+      PORTFOLIO_SOURCE_TOKEN: '',
     },
   },
 );

@@ -83,9 +83,11 @@ async function request(path: string, body?: unknown) {
 export function Studio({
   initial,
   security,
+  localSession,
 }: {
   initial: EditorState;
   security: SecurityMode;
+  localSession: boolean;
 }) {
   const [settings, setSettings] = useState(false);
   const [saved, setSaved] = useState(initial);
@@ -216,7 +218,7 @@ export function Studio({
       <header className="studio-bar">
         <div className="studio-brand">
           <Image src="/logo.png" width={52} height={52} alt="SW" />
-          Studio
+          {localSession ? 'Local Studio' : 'Studio'}
         </div>
         <span
           className="save-status"
@@ -252,8 +254,14 @@ export function Studio({
             Save draft
           </button>
           <Confirm
-            title="Publish changes?"
-            description="The portfolio and downloadable résumé will update together. You can restore the previous publication as a draft."
+            title={
+              localSession ? 'Publish for this session?' : 'Publish changes?'
+            }
+            description={
+              localSession
+                ? 'Only this local session will see your changes. Signing out discards all edits, uploads and résumé changes.'
+                : 'The portfolio and downloadable résumé will update together. You can restore the previous publication as a draft.'
+            }
             action="Publish now"
             onConfirm={() => save('publish')}
           >
@@ -330,7 +338,7 @@ export function Studio({
         <aside className="studio-tools">
           <a href="/" target="_blank" rel="noreferrer">
             <ArrowUpRight />
-            View live site
+            {localSession ? 'View local site' : 'View live site'}
           </a>
           <Confirm
             title="Discard draft?"

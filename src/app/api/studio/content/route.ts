@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { portfolioSchema } from '@/lib/content';
-import { saveRevision, database } from '@/lib/store';
+import { saveRevision, hasMedia } from '@/lib/store';
 import { failure, guard, readJson } from '@/lib/studio-auth';
 
 const operation = z.object({
@@ -35,15 +35,7 @@ export async function POST(request: Request) {
       ),
     );
     if (ids.length) {
-      const db = await database();
-      const media = await db.execute({
-        sql:
-          'SELECT id FROM media WHERE id IN (' +
-          ids.map(() => '?').join(',') +
-          ')',
-        args: ids,
-      });
-      if (media.rows.length !== ids.length)
+      if (!(await hasMedia(ids)))
         return failure('A selected image is missing. Upload it again.', 422);
     }
   }

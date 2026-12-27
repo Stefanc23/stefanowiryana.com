@@ -22,6 +22,17 @@ Open [the portfolio](http://127.0.0.1:3000) and [Studio](http://127.0.0.1:3000/s
 
 The local database starts at `.portfolio/content.db`. The first run initializes it with the examples in [`src/lib/seed.ts`](src/lib/seed.ts). Review the example biography, roles, projects, contact information, and résumé before making the site public. There is no automated Sanity migration. Transfer any content you want to retain through Studio and upload its artwork again.
 
+### Local sessions and the production mirror
+
+During `next dev`, signing in to Studio takes a snapshot of the published portfolio and its referenced images. Drafts, uploads, résumé settings and publications belong to that login. Tabs sharing the session cookie share the same edits. Another browser session sees its own snapshot. Sign out to erase your copy and sign back in to refresh it. The cookie lasts for the browser session, with an eight-hour server limit. Expired rows are cleared on the next login attempt. For a deliberate reset, use Sign out since browsers may restore session cookies.
+
+Until the production database has been initialized, leave both source settings blank. The local published copy supplies the baseline. Once production is ready, add the following to the ignored `.env.local` and restart the dev server.
+
+- Set `PORTFOLIO_SOURCE_URL` to the production Turso database URL.
+- Set `PORTFOLIO_SOURCE_TOKEN` to a separate [read-only Turso token](https://docs.turso.tech/cli/db/tokens/create). Keep the production write token off the development machine.
+
+Signed-out local requests read current published data. The source reader issues only SELECT queries for published content and visible images. It never initializes the remote schema. It will surface connection errors if a configured source cannot be read. The development server always uses a local file for writes. Local authentication and rate limits are separate from hosted authentication.
+
 ## Edit and publish
 
 1. **Profile** controls identity, portrait, biography, location and clock, skills, interests, contact links, and menu labels. An empty contact field hides that link. **Career** and **Projects** let you add, edit, remove, and reorder entries. Projects have individual URLs and support uploaded covers or built-in illustrations. Under **Search and sharing** in Profile and each project, you can override page titles and search descriptions. Leave those fields blank to generate them from the published content.
@@ -31,6 +42,10 @@ The local database starts at `.portfolio/content.db`. The first run initializes 
 5. **Publish** applies the portfolio and résumé together. **Discard draft** reloads the current publication. **Restore previous** copies the most recent prior publication into the draft for review. Publish the restored draft to make it live. If a second tab saves first, Studio rejects the stale save and keeps the unsaved edits in that tab so you can copy them before reloading.
 
 ## Production configuration and backups
+
+For Vercel project `stfn`, use Production-scoped settings. Use the Turso database URL for `PORTFOLIO_DATABASE_URL` and its write-capable token for `PORTFOLIO_DATABASE_TOKEN`. Configure the two authenticator secrets below and `NEXT_PUBLIC_SITE_URL=https://stefanowiryana.com`. Leave local test, password and source variables unset on Vercel. Keep preview deployments separate.
+
+Before launch, confirm the domain, repository, production branch and rollback deployment. Back up an existing database before initializing this schema. Review the initial portfolio content. The first production read initializes an empty database using the bundled content. After deployment check the public routes, media, sitemap, résumé PDF and Studio login with the enrolled authenticator. Then connect the local read-only source and verify that a local edit stays private.
 
 Run the Next.js app in a Node.js runtime with durable database storage. On a persistent Node host, set `PORTFOLIO_DATABASE_URL` to a `file:` URL on a mounted volume that survives deploys. On Vercel or another serverless host, configure a remote libSQL database and set `PORTFOLIO_DATABASE_TOKEN` to its server-side token. Use a separate database for preview environments. A Vercel or AWS Lambda deployment without a remote database serves the bundled examples and disables Studio.
 
