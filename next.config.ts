@@ -6,13 +6,6 @@ const pdfFonts = [
   './node_modules/@ibm/plex-sans/fonts/complete/woff/IBMPlexSans-{Regular,Bold}.woff',
   './node_modules/@ibm/plex-serif/fonts/complete/woff/IBMPlexSerif-Bold.woff',
 ];
-const socialArtwork = [
-  pdfFonts[0],
-  './public/logo.png',
-  './public/art/readingNook.webp',
-  './public/art/stefano.webp',
-  './public/art/models/*.webp',
-];
 
 const nextConfig: NextConfig = {
   // The 16.5 CLI checker intermittently fails to parse --showConfig here.
@@ -35,8 +28,6 @@ const nextConfig: NextConfig = {
     '/api/studio/pdf/worker': [
       './node_modules/pdfjs-dist/build/pdf.worker.min.mjs',
     ],
-    '/opengraph-image': socialArtwork,
-    '/social/*': socialArtwork,
   },
   async headers() {
     return [

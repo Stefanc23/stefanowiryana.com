@@ -27,6 +27,7 @@ export function siteOrigin(configured = process.env.NEXT_PUBLIC_SITE_URL) {
 }
 
 export const cardSize = { width: 1200, height: 630 };
+export const shareImagePath = '/portfolio-simple-preview.png?v=2';
 export const structuredDataId = 'portfolio-structured-data';
 
 export function pageUrl(path: string, origin: string) {
@@ -91,14 +92,8 @@ export function pageSeo(
     defaultDescription(content, route);
   const url = pageUrl(route.path, origin);
   const image = {
-    url: new URL(
-      route.path === '/' ? '/opengraph-image' : '/social' + route.path,
-      origin,
-    ).href,
-    alt:
-      route.path === '/'
-        ? profile.displayName + ' — ' + profile.role
-        : heading + ' — ' + profile.displayName,
+    url: new URL(shareImagePath, origin).href,
+    alt: `${profile.displayName} — portfolio homepage in Simple View`,
     type: 'image/png',
     ...cardSize,
   };

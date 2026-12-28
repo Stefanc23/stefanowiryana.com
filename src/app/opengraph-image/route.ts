@@ -1,5 +1,6 @@
-import { portfolioCard } from '@/lib/social-card';
+import { redirect } from 'next/navigation';
+import { shareImagePath } from '@/lib/seo';
 
 export async function GET() {
-  return portfolioCard();
+  redirect(shareImagePath);
 }

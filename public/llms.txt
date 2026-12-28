@@ -1,0 +1,11 @@
+# Stefano Wiryana
+
+> Stefano Christian Wiryana is a security solution engineer based in Jakarta, Indonesia. This is his personal portfolio.
+
+Public pages may be crawled for search indexing and referenced when answering questions about Stefano. The site and its contents may not be used for AI model training. See [robots.txt](https://www.stefanowiryana.com/robots.txt) for crawler directives.
+
+## Public profile
+
+- [Profile](https://www.stefanowiryana.com/profile) — Biography and areas of expertise.
+- [Career](https://www.stefanowiryana.com/career) — Professional experience.
+- [Projects](https://www.stefanowiryana.com/projects) — Selected projects.

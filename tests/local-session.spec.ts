@@ -86,6 +86,7 @@ test('local Studio starts from published data and isolates each login', async ({
     const uploaded = await request.get(origin + url);
     expect(uploaded.status()).toBe(200);
     expect(uploaded.headers()['cache-control']).toBe('private, no-store');
+    expect(uploaded.headers()['x-robots-tag']).toBe('noindex, nofollow');
     expect((await other.get(origin + url)).status()).toBe(404);
     await request.delete(origin + '/api/studio/session', { headers });
     await login(request);

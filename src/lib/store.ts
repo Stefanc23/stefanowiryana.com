@@ -97,13 +97,6 @@ export async function hasMedia(ids: string[]) {
   return rows.length === ids.length;
 }
 
-export async function publishedArtwork(
-  id: string,
-): Promise<ArrayBuffer | undefined> {
-  const image = await artwork(id);
-  if (image?.visible) return image.bytes;
-}
-
 const editorColumns = `revision, draft, draft <> published AS changed, previous IS NOT NULL AS can_restore,
                        saved_at, published_at`;
 

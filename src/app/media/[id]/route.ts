@@ -1,6 +1,11 @@
 import { artwork } from '@/lib/store';
 import { signedIn } from '@/lib/studio-auth';
 
+const privateHeaders = {
+  'Cache-Control': 'private, no-store',
+  'X-Robots-Tag': 'noindex, nofollow',
+};
+
 export async function GET(
   _request: Request,
   { params }: RouteContext<'/media/[id]'>,
@@ -10,16 +15,15 @@ export async function GET(
   if (!image || (!image.visible && !(await signedIn()))) {
     return new Response(null, {
       status: 404,
-      headers: { 'Cache-Control': 'private, no-store' },
+      headers: privateHeaders,
     });
   }
   return new Response(image.bytes, {
     headers: {
       'Content-Type': 'image/webp',
-      'Cache-Control':
-        !image.sessionOnly && image.visible
-          ? 'private, max-age=86400, immutable'
-          : 'private, no-store',
+      ...(!image.sessionOnly && image.visible
+        ? { 'Cache-Control': 'private, max-age=86400, immutable' }
+        : privateHeaders),
     },
   });
 }

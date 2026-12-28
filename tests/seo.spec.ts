@@ -17,6 +17,7 @@ const canonical = (path: string) =>
   path === '/' ? origin : new URL(path, origin).href;
 const cardPath = (path: string) =>
   path === '/' ? '/opengraph-image' : '/social' + path;
+const shareImage = '/portfolio-simple-preview.png?v=2';
 
 test('retired portfolio origins redirect permanently and never appear in canonicals', async ({
   request,
@@ -42,7 +43,7 @@ test('retired portfolio origins redirect permanently and never appear in canonic
   }
 });
 
-test('every published page serves unique metadata, structured data and sharing artwork', async ({
+test('every published page serves unique metadata and the shared portfolio preview', async ({
   request,
   page,
 }) => {
@@ -120,7 +121,7 @@ test('every published page serves unique metadata, structured data and sharing a
         ? `${name} — ${seed.profile.role}`
         : `${project?.title ?? seed.labels[section]} — ${name}`;
     const canonicalUrl = canonical(path);
-    const imageUrl = canonical(cardPath(path));
+    const imageUrl = canonical(shareImage);
     expect(metadata.titles, path).toEqual([title]);
     expect(metadata.canonicals, path).toEqual([canonicalUrl]);
     expect(metadata.headings, path).toEqual([heading]);
@@ -135,10 +136,7 @@ test('every published page serves unique metadata, structured data and sharing a
     titles.add(title);
     descriptions.add(description);
 
-    const imageAlt =
-      path === '/'
-        ? `${name} — ${seed.profile.role}`
-        : `${project?.title ?? seed.labels[section]} — ${name}`;
+    const imageAlt = `${name} — portfolio homepage in Simple View`;
     expect(metadata.og, path).toEqual({
       type: ['website'],
       title: [title],
@@ -219,7 +217,42 @@ test('every published page serves unique metadata, structured data and sharing a
   }
   expect(titles.size).toBe(publicPaths.length);
   expect(descriptions.size).toBe(publicPaths.length);
-  expect(cards.size).toBe(publicPaths.length);
+  const image = await request.get(shareImage);
+  expect(image.status()).toBe(200);
+  expect(cards).toEqual(
+    new Set([
+      createHash('sha256')
+        .update(await image.body())
+        .digest('hex'),
+    ]),
+  );
+});
+
+test('chat and social preview bots receive share metadata in the HTML head and can fetch the artwork', async ({
+  request,
+}) => {
+  for (const agent of [
+    'Slackbot-LinkExpanding 1.0',
+    'Discordbot/2.0',
+    'WhatsApp/2.0',
+    'facebookexternalhit/1.1',
+    'LinkedInBot/1.0',
+  ]) {
+    const headers = { 'user-agent': agent };
+    for (const path of ['/', projectPath]) {
+      const response = await request.get(path, { headers });
+      expect(response.status(), agent + path).toBe(200);
+      const head = (await response.text()).split('</head>')[0];
+      expect(head).toContain('<meta property="og:title" content="');
+      expect(head).toContain('<meta property="og:description" content="');
+      expect(head).toContain(
+        `<meta property="og:image" content="${canonical(shareImage)}"`,
+      );
+      const image = await request.get(shareImage, { headers });
+      expect(image.status()).toBe(200);
+      expect(image.headers()['content-type']).toContain('image/png');
+    }
+  }
 });
 
 test('crawler routes expose published URLs and legacy targets, while private and invalid paths stay out', async ({
@@ -227,15 +260,47 @@ test('crawler routes expose published URLs and legacy targets, while private and
 }) => {
   const robots = await request.get('/robots.txt');
   expect(robots.ok()).toBeTruthy();
-  expect((await robots.text()).split('\n')).toEqual(
+  const robotsText = await robots.text();
+  expect(robotsText.split('\n')).toEqual(
     expect.arrayContaining([
       'User-Agent: *',
       'Allow: /',
       'Disallow: /studio',
       'Disallow: /api/studio',
+      'Disallow: /media/',
       `Sitemap: ${canonical('/sitemap.xml')}`,
     ]),
   );
+  const groups = robotsText.trim().split(/\n\s*\n/);
+  const trainingGroup = groups.find((group) =>
+    group.split('\n').includes('User-Agent: GPTBot'),
+  );
+  expect(trainingGroup?.split('\n')).toContain('Disallow: /');
+  for (const agent of [
+    'ClaudeBot',
+    'Google-Extended',
+    'Applebot-Extended',
+    'CCBot',
+  ]) {
+    expect(trainingGroup?.split('\n')).toContain(`User-Agent: ${agent}`);
+  }
+  for (const agent of [
+    'OAI-SearchBot',
+    'ChatGPT-User',
+    'Claude-SearchBot',
+    'Claude-User',
+  ]) {
+    const summary = await request.get('/llms.txt', {
+      headers: { 'user-agent': agent },
+    });
+    expect(summary.status(), agent).toBe(200);
+    expect(summary.headers()['content-type']).toContain('text/plain');
+    const markdown = await summary.text();
+    expect(markdown).toMatch(/^# Stefano Wiryana\r?\n/);
+    expect(markdown).toContain(canonical('/profile'));
+    expect(markdown).toContain('may not be used for AI model training');
+    expect(robotsText).not.toContain(`User-Agent: ${agent}\n`);
+  }
 
   const sitemap = await request.get('/sitemap.xml');
   expect(sitemap.ok()).toBeTruthy();
@@ -266,6 +331,7 @@ test('crawler routes expose published URLs and legacy targets, while private and
     ['/studio', 200],
     ['/studio/preview', 307],
     ['/api/studio/pdf', 401],
+    ['/media/' + 'f'.repeat(64), 404],
   ] as const) {
     const response = await request.get(path, {
       headers: twitterbot,
@@ -323,11 +389,11 @@ test('metadata follows in-page navigation and browser history', async ({
     );
     await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
       'content',
-      canonical(cardPath(path)),
+      canonical(shareImage),
     );
     await expect(page.locator('meta[name="twitter:image"]')).toHaveAttribute(
       'content',
-      canonical(cardPath(path)),
+      canonical(shareImage),
     );
     await expect
       .poll(async () => {
